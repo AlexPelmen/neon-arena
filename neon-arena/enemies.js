@@ -116,20 +116,21 @@ function updateEnemies(dt) {
     e.faceYaw += dyaw * Math.min(1, dt * 10);
     e.mesh.rotation.y = e.faceYaw;
 
-    // анимация ходьбы
-    const walkFreq = clamp(e.speed * 0.32, 0.9, 3.4);
+    // анимация ходьбы: широкий замах и раскачивание в стороны
+    const walkFreq = clamp(e.speed, 4, 10);
     e.walkPhase += dt * walkFreq * Math.min(2, spd / e.speed);
     const s = Math.sin(e.walkPhase);
     const amp = e.def.strideAmp;
     const rig = e.rig;
     rig.legs[0].hip.rotation.x = -s * amp;
     rig.legs[1].hip.rotation.x = s * amp;
-    rig.legs[0].knee.rotation.x = Math.max(0, s) * 0.6;
-    rig.legs[1].knee.rotation.x = Math.max(0, -s) * 0.6;
-    rig.arms[0].shoulder.rotation.x = s * amp * 0.7;
-    rig.arms[1].shoulder.rotation.x = -s * amp * 0.7;
+    rig.legs[0].knee.rotation.x = Math.max(0, s) * 0.85;
+    rig.legs[1].knee.rotation.x = Math.max(0, -s) * 0.85;
+    rig.arms[0].shoulder.rotation.x = s * amp * 0.95;
+    rig.arms[1].shoulder.rotation.x = -s * amp * 0.95;
     rig.bodyRoot.position.y = Math.abs(Math.cos(e.walkPhase)) * e.def.bob;
     rig.bodyRoot.rotation.x = e.def.lean - Math.max(0, e.flinchT / 0.2) * 0.5;
+    rig.bodyRoot.rotation.z = s * 0.14;
 
     // контактный урон
     e.hitCd -= dt;
@@ -137,7 +138,7 @@ function updateEnemies(dt) {
     const cdz = e.mesh.position.z - pz;
     if (Math.hypot(cdx, cdz) < e.radius + 0.7 && e.hitCd <= 0) {
       e.hitCd = e.isBoss ? 1.0 : 0.85;
-      damagePlayer(e.dmg);
+      damagePlayer(e.dmg, e.mesh.position.x, e.mesh.position.z);
       if (state !== 'playing') return; // игрок погиб
     }
   }

@@ -32,6 +32,7 @@ function startGame() {
   reloading = false; reloadT = 0; fireT = 0; firing = false; recoil = 0;
   yaw = 0; pitch = 0;
   player.x = 0; player.y = 0; player.z = 10; player.vy = 0; player.onGround = true; player.airJumps = 0;
+  player.kx = 0; player.kz = 0;
   shake = 0; dmgFlash = 0; hitmarkerT = 0; lastVigOp = -1;
   waveActive = false; waveBreakT = 0; toSpawn = 0; spawnT = 0;
 

@@ -37,9 +37,9 @@ const CREATURE_GEO = {
 };
 
 const CREATURE_DEFS = {
-  runner: { torso: [0.42, 0.50, 0.70], headR: 0.24, hipY: 0.92, legLen: 0.92, legThick: 0.15, armLen: 0.68, armThick: 0.12, lean: 0.38, strideAmp: 0.62, bob: 0.05, spikes: 0 },
-  chaser: { torso: [0.55, 0.62, 0.80], headR: 0.30, hipY: 1.05, legLen: 1.05, legThick: 0.20, armLen: 0.85, armThick: 0.16, lean: 0.14, strideAmp: 0.50, bob: 0.04, spikes: 0 },
-  tank:   { torso: [0.80, 0.75, 1.05], headR: 0.34, hipY: 1.15, legLen: 1.15, legThick: 0.30, armLen: 1.10, armThick: 0.24, lean: 0.10, strideAmp: 0.42, bob: 0.05, spikes: 2 },
+  runner: { torso: [0.42, 0.50, 0.70], headR: 0.24, hipY: 0.92, legLen: 0.92, legThick: 0.15, armLen: 0.68, armThick: 0.12, lean: 0.38, strideAmp: 0.9, bob: 0.07, spikes: 0 },
+  chaser: { torso: [0.55, 0.62, 0.80], headR: 0.30, hipY: 1.05, legLen: 1.05, legThick: 0.20, armLen: 0.85, armThick: 0.16, lean: 0.14, strideAmp: 0.75, bob: 0.06, spikes: 0 },
+  tank:   { torso: [0.80, 0.75, 1.05], headR: 0.34, hipY: 1.15, legLen: 1.15, legThick: 0.30, armLen: 1.10, armThick: 0.24, lean: 0.10, strideAmp: 0.65, bob: 0.07, spikes: 2 },
 };
 
 const WEAPONS = [

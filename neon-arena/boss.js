@@ -64,7 +64,7 @@ function updateProjectiles(dt) {
     p.mesh.rotation.x += dt * 9; p.mesh.rotation.y += dt * 7;
     let remove = false;
     const dx = p.mesh.position.x - px, dy = p.mesh.position.y - py, dz = p.mesh.position.z - pz;
-    if (dx * dx + dy * dy + dz * dz < 0.81) { damagePlayer(p.dmg); burst(p.mesh.position, BOSS.color, 8, 7); remove = true; }
+    if (dx * dx + dy * dy + dz * dz < 0.81) { damagePlayer(p.dmg, p.mesh.position.x, p.mesh.position.z); burst(p.mesh.position, BOSS.color, 8, 7); remove = true; }
     if (p.life <= 0 || Math.abs(p.mesh.position.x) > 30 || Math.abs(p.mesh.position.z) > 30 || p.mesh.position.y < 0.15) remove = true;
     if (remove) { scene.remove(p.mesh); projectiles.splice(i, 1); }
   }

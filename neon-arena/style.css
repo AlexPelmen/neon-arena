@@ -27,6 +27,18 @@ html, body {
 
 #game-container canvas { display: block; }
 
+/* размытие по краям экрана: центр чёткий, края размыты */
+#edge-blur {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  mask-image: radial-gradient(ellipse at center, transparent 35%, black 90%);
+  -webkit-mask-image: radial-gradient(ellipse at center, transparent 35%, black 90%);
+}
+
 .hidden { display: none !important; }
 
 /* ================= HUD ================= */

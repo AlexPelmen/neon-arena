@@ -123,12 +123,27 @@ function killEnemy(enemy) {
   if (enemy.isBoss || Math.random() < CFG.orbChance) spawnOrb(enemy.mesh.position);
 }
 
-function damagePlayer(amount) {
+function damagePlayer(amount, srcX, srcZ) {
   if (state !== 'playing') return;
   hp -= amount;
   timeSinceDamage = 0;
   dmgFlash = 0.4;
   shake = Math.min(shake + amount * 0.03, 1.4);
+  // реакция на урон: отброс от источника и доворот камеры к нему
+  if (srcX !== undefined) {
+    let kx = player.x - srcX, kz = player.z - srcZ;
+    const kd = Math.hypot(kx, kz);
+    if (kd > 0.001) {
+      const kick = Math.min(5 + amount * 0.3, 10);
+      player.kx = (kx / kd) * kick;
+      player.kz = (kz / kd) * kick;
+      const targetYaw = Math.atan2(player.x - srcX, player.z - srcZ);
+      let dYaw = targetYaw - yaw;
+      while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+      while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+      yaw += dYaw * 0.6; // доворот на 60% угла
+    }
+  }
   Snd.hurt();
   if (hp <= 0) {
     hp = 0;

@@ -2,6 +2,8 @@
 
 /* --------------------------- игрок --------------------------- */
 
+let walkBobAmp = 0; // сглаженная амплитуда покачивания камеры
+
 function collideCrates() {
   const r = CFG.playerRadius;
   for (const c of crateAABBs) {
@@ -61,6 +63,15 @@ function updatePlayer(dt) {
     player.z += dz * speed * dt;
   }
 
+  // отбрасывание после получения урона
+  player.x += player.kx * dt;
+  player.z += player.kz * dt;
+  const kDecay = Math.max(0, 1 - dt * 6);
+  player.kx *= kDecay;
+  player.kz *= kDecay;
+  if (Math.abs(player.kx) < 0.05) player.kx = 0;
+  if (Math.abs(player.kz) < 0.05) player.kz = 0;
+
   // прыжок и гравитация
   if (keys['Space'] && player.onGround) {
     player.vy = CFG.jumpSpeed;
@@ -94,12 +105,18 @@ function updatePlayer(dt) {
   shake *= Math.exp(-6 * dt);
   if (shake < 0.001) shake = 0;
 
+  // покачивание при ходьбе: общий ход для камеры и оружия
+  walkBobAmp += ((moving && player.onGround ? 1 : 0) - walkBobAmp) * Math.min(1, 8 * dt);
+  if (moving && player.onGround) walkT += dt * 12;
+  const bobY = Math.sin(walkT * 2) * 0.035 * walkBobAmp;
+  const bobRoll = Math.sin(walkT) * 0.03 * walkBobAmp;
+
   camera.position.set(
     player.x + (Math.random() - 0.5) * shake * 0.3,
-    player.y + CFG.eyeHeight + (Math.random() - 0.5) * shake * 0.3,
+    player.y + CFG.eyeHeight + (Math.random() - 0.5) * shake * 0.3 + bobY,
     player.z + (Math.random() - 0.5) * shake * 0.3
   );
-  camera.rotation.set(pitch, yaw, 0);
+  camera.rotation.set(pitch, yaw, bobRoll);
 
   // FOV-кик при спринте
   const targetFov = (sprint && moving) ? 85 : 75;
@@ -141,7 +158,6 @@ function updateWeapon(dt) {
 
   const moving = (keys['KeyW'] || keys['KeyA'] || keys['KeyS'] || keys['KeyD']) && player.onGround;
   if (moving) {
-    walkT += dt * 9;
     gx += Math.sin(walkT) * 0.012;
     gy += Math.abs(Math.cos(walkT)) * 0.01 - 0.005;
   }
