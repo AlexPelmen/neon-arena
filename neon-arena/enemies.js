@@ -1,0 +1,183 @@
+'use strict';
+
+/* --------------------------- поведение врагов --------------------------- */
+
+function spawnEnemy() {
+  const type = pickType();
+  const t = ENEMY_TYPES[type];
+
+  // спавн у края арены, подальше от игрока
+  let x = 0, z = 0;
+  for (let tries = 0; tries < 12; tries++) {
+    const edge = Math.floor(Math.random() * 4);
+    const along = (Math.random() * 2 - 1) * 27;
+    const e = 28.5;
+    if (edge === 0) { x = along; z = -e; }
+    else if (edge === 1) { x = along; z = e; }
+    else if (edge === 2) { x = -e; z = along; }
+    else { x = e; z = along; }
+    const dx = x - player.x, dz = z - player.z;
+    if (dx * dx + dz * dz > 14 * 14) break;
+  }
+
+  const rig = buildCreature(type, t.color);
+  const mesh = rig.group;
+  const enemy = {
+    mesh,
+    mat: rig.mat,
+    matDark: rig.matDark,
+    rig,
+    def: CREATURE_DEFS[type],
+    type, color: t.color,
+    hp: t.hp * (1 + wave * 0.05),
+    speed: t.speed * Math.min(1 + wave * 0.04, 1.5),
+    radius: t.radius,
+    dmg: t.dmg,
+    score: t.score,
+    walkPhase: Math.random() * Math.PI * 2,
+    faceYaw: Math.atan2(player.x - x, player.z - z),
+    knockX: 0, knockZ: 0,
+    flinchT: 0,
+    baseScale: 1,
+    mats: [rig.mat, rig.matDark, rig.matEye],
+    hitCd: 0,
+    flashT: 0,
+    spawnT: 0,
+  };
+  mesh.position.set(x, 0, z);
+  mesh.rotation.y = enemy.faceYaw;
+  mesh.scale.setScalar(0.01);
+  mesh.traverse(o => { o.userData.enemy = enemy; });
+  scene.add(mesh);
+  enemies.push(enemy);
+  enemyMeshes.push(mesh);
+  burst(mesh.position, t.color, 10, 6);
+}
+
+function updateEnemies(dt) {
+  const px = player.x, pz = player.z;
+
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+
+    // появление: увеличение масштаба за 0.4 сек
+    if (e.spawnT < 0.4) {
+      e.spawnT += dt;
+      e.mesh.scale.setScalar(e.baseScale * Math.min(1, e.spawnT / 0.4));
+    }
+
+    // вспышка при попадании
+    if (e.flashT > 0) {
+      e.flashT -= dt;
+      if (e.flashT <= 0) {
+        e.mat.emissive.setHex(e.color);
+        e.mat.emissiveIntensity = e.isBoss ? 0.6 : 0.55;
+        e.matDark.emissive.setHex(e.color);
+        e.matDark.emissiveIntensity = 0.25;
+      }
+    }
+    if (e.flinchT > 0) e.flinchT -= dt;
+
+    // движение к игроку (существа игнорируют препятствия)
+    let dx = px - e.mesh.position.x;
+    let dz = pz - e.mesh.position.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 0.001) { dx /= d; dz /= d; }
+    let spd = e.speed;
+    if (e.isBoss) {
+      e.chargeCd -= dt;
+      if (e.chargeCd <= 0 && d < 14) {
+        e.chargeT = 0.55; e.chargeCd = 2.8;
+        e.dashX = dx; e.dashZ = dz;
+        Snd.bossCharge();
+      }
+      if (e.chargeT > 0) { e.chargeT -= dt; spd = e.speed * 2.4; dx = e.dashX; dz = e.dashZ; }
+      e.volleyT -= dt;
+      if (e.volleyT <= 0 && d < 26) { e.volleyT = 1.6; fireBossVolley(e); }
+    }
+    // отбрасывание от попаданий
+    e.mesh.position.x += e.knockX * dt;
+    e.mesh.position.z += e.knockZ * dt;
+    e.knockX *= Math.max(0, 1 - dt * 6);
+    e.knockZ *= Math.max(0, 1 - dt * 6);
+    if (Math.abs(e.knockX) < 0.01) e.knockX = 0;
+    if (Math.abs(e.knockZ) < 0.01) e.knockZ = 0;
+
+    e.mesh.position.x += dx * spd * dt;
+    e.mesh.position.z += dz * spd * dt;
+    e.mesh.position.x = clamp(e.mesh.position.x, -28.5, 28.5);
+    e.mesh.position.z = clamp(e.mesh.position.z, -28.5, 28.5);
+
+    // разворот к игроку
+    const wantYaw = Math.atan2(px - e.mesh.position.x, pz - e.mesh.position.z);
+    let dyaw = wantYaw - e.faceYaw;
+    while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+    while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+    e.faceYaw += dyaw * Math.min(1, dt * 10);
+    e.mesh.rotation.y = e.faceYaw;
+
+    // анимация ходьбы
+    const walkFreq = clamp(e.speed * 0.32, 0.9, 3.4);
+    e.walkPhase += dt * walkFreq * Math.min(2, spd / e.speed);
+    const s = Math.sin(e.walkPhase);
+    const amp = e.def.strideAmp;
+    const rig = e.rig;
+    rig.legs[0].hip.rotation.x = -s * amp;
+    rig.legs[1].hip.rotation.x = s * amp;
+    rig.legs[0].knee.rotation.x = Math.max(0, s) * 0.6;
+    rig.legs[1].knee.rotation.x = Math.max(0, -s) * 0.6;
+    rig.arms[0].shoulder.rotation.x = s * amp * 0.7;
+    rig.arms[1].shoulder.rotation.x = -s * amp * 0.7;
+    rig.bodyRoot.position.y = Math.abs(Math.cos(e.walkPhase)) * e.def.bob;
+    rig.bodyRoot.rotation.x = e.def.lean - Math.max(0, e.flinchT / 0.2) * 0.5;
+
+    // контактный урон
+    e.hitCd -= dt;
+    const cdx = e.mesh.position.x - px;
+    const cdz = e.mesh.position.z - pz;
+    if (Math.hypot(cdx, cdz) < e.radius + 0.7 && e.hitCd <= 0) {
+      e.hitCd = e.isBoss ? 1.0 : 0.85;
+      damagePlayer(e.dmg);
+      if (state !== 'playing') return; // игрок погиб
+    }
+  }
+
+  // расталкивание врагов друг от друга
+  for (let i = 0; i < enemies.length; i++) {
+    const a = enemies[i];
+    for (let j = i + 1; j < enemies.length; j++) {
+      const b = enemies[j];
+      const dx = a.mesh.position.x - b.mesh.position.x;
+      const dz = a.mesh.position.z - b.mesh.position.z;
+      const minD = a.radius + b.radius + 0.1;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < minD * minD && d2 > 0.0001) {
+        const d = Math.sqrt(d2);
+        const push = (minD - d) * 0.5;
+        const nx = dx / d, nz = dz / d;
+        a.mesh.position.x += nx * push;
+        a.mesh.position.z += nz * push;
+        b.mesh.position.x -= nx * push;
+        b.mesh.position.z -= nz * push;
+      }
+    }
+  }
+}
+
+function updateDying(dt) {
+  for (let i = dying.length - 1; i >= 0; i--) {
+    const c = dying[i];
+    c.t += dt;
+    const k = Math.min(1, c.t / c.dur);
+    c.mesh.rotateOnWorldAxis(c.axis, dt * (Math.PI / c.dur) * 1.4);
+    c.mesh.position.y = -k * 0.5;
+    const op = 1 - k * k;
+    for (const m of c.mats) m.opacity = op;
+    if (k >= 1) {
+      scene.remove(c.mesh);
+      for (const m of c.mats) m.dispose();
+      dying.splice(i, 1);
+    }
+  }
+}
+

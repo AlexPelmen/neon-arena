@@ -1,0 +1,158 @@
+'use strict';
+
+/* --------------------------- игрок --------------------------- */
+
+function collideCrates() {
+  const r = CFG.playerRadius;
+  for (const c of crateAABBs) {
+    const cx = clamp(player.x, c.minX, c.maxX);
+    const cz = clamp(player.z, c.minZ, c.maxZ);
+    const dx = player.x - cx;
+    const dz = player.z - cz;
+    const d2 = dx * dx + dz * dz;
+    if (d2 >= r * r) continue;
+    if (d2 > 1e-6) {
+      const d = Math.sqrt(d2);
+      player.x = cx + (dx / d) * r;
+      player.z = cz + (dz / d) * r;
+    } else {
+      // центр внутри AABB — выталкиваем по ближайшей грани
+      const left = player.x - c.minX;
+      const right = c.maxX - player.x;
+      const back = player.z - c.minZ;
+      const front = c.maxZ - player.z;
+      const m = Math.min(left, right, back, front);
+      if (m === left) player.x = c.minX - r;
+      else if (m === right) player.x = c.maxX + r;
+      else if (m === back) player.z = c.minZ - r;
+      else player.z = c.maxZ + r;
+    }
+  }
+}
+
+// двойной прыжок: срабатывает только на свежее нажатие пробела в воздухе
+function tryAirJump() {
+  if (state !== 'playing') return;
+  if (!player.onGround && player.airJumps > 0) {
+    player.vy = CFG.doubleJumpSpeed;
+    player.airJumps--;
+  }
+}
+
+function updatePlayer(dt) {
+  // движение относительно взгляда
+  let mx = 0, mz = 0;
+  if (keys['KeyW']) mz += 1;
+  if (keys['KeyS']) mz -= 1;
+  if (keys['KeyD']) mx += 1;
+  if (keys['KeyA']) mx -= 1;
+  const sprint = !!(keys['ShiftLeft'] || keys['ShiftRight']);
+  const moving = mx !== 0 || mz !== 0;
+  const speed = CFG.playerSpeed * (sprint ? CFG.sprintMult : 1);
+
+  if (moving) {
+    const sin = Math.sin(yaw), cos = Math.cos(yaw);
+    let dx = -sin * mz + cos * mx;
+    let dz = -cos * mz - sin * mx;
+    const inv = 1 / Math.hypot(dx, dz);
+    dx *= inv;
+    dz *= inv;
+    player.x += dx * speed * dt;
+    player.z += dz * speed * dt;
+  }
+
+  // прыжок и гравитация
+  if (keys['Space'] && player.onGround) {
+    player.vy = CFG.jumpSpeed;
+    player.onGround = false;
+    player.airJumps = 1; // разрешён один прыжок в воздухе
+  }
+  player.vy -= CFG.gravity * dt;
+  player.y += player.vy * dt;
+  if (player.y <= 0) {
+    player.y = 0;
+    player.vy = 0;
+    player.onGround = true;
+    player.airJumps = 0;
+  }
+
+  // стены
+  const lim = CFG.arenaHalf - 0.8;
+  player.x = clamp(player.x, -lim, lim);
+  player.z = clamp(player.z, -lim, lim);
+
+  // ящики
+  collideCrates();
+
+  // регенерация
+  timeSinceDamage += dt;
+  if (timeSinceDamage > CFG.regenDelay && hp < CFG.maxHp) {
+    hp = Math.min(CFG.maxHp, hp + CFG.regenRate * dt);
+  }
+
+  // тряска камеры
+  shake *= Math.exp(-6 * dt);
+  if (shake < 0.001) shake = 0;
+
+  camera.position.set(
+    player.x + (Math.random() - 0.5) * shake * 0.3,
+    player.y + CFG.eyeHeight + (Math.random() - 0.5) * shake * 0.3,
+    player.z + (Math.random() - 0.5) * shake * 0.3
+  );
+  camera.rotation.set(pitch, yaw, 0);
+
+  // FOV-кик при спринте
+  const targetFov = (sprint && moving) ? 85 : 75;
+  if (Math.abs(camera.fov - targetFov) > 0.1) {
+    camera.fov += (targetFov - camera.fov) * Math.min(1, 8 * dt);
+    camera.updateProjectionMatrix();
+  }
+}
+
+function updateWeapon(dt) {
+  const w = WEAPONS[weaponIdx];
+  fireT += dt;
+
+  // вспышка дула
+  if (muzzleFlashT > 0) {
+    muzzleFlashT -= dt;
+    muzzleLight.intensity = muzzleFlashT > 0 ? 3.2 * (muzzleFlashT / 0.05) : 0;
+  }
+
+  // перезарядка
+  if (reloading) {
+    reloadT -= dt;
+    const pr = 1 - Math.max(0, reloadT) / w.reload;
+    reloadBarEl.style.width = (pr * 100).toFixed(1) + '%';
+    if (reloadT <= 0) {
+      reloading = false;
+      mag = w.mag;
+      reloadWrapEl.classList.add('hidden');
+      Snd.reloadEnd();
+    }
+  } else if (firing && mag > 0 && fireT >= w.interval && (w.auto || !firedThisPress)) {
+    shoot();
+    firedThisPress = true;
+  }
+
+  // отдача, покачивание при ходьбе, кивок при перезарядке
+  recoil = Math.max(0, recoil - dt * 6);
+  let gx = GUN_POS.x, gy = GUN_POS.y, gz = GUN_POS.z + recoil * 0.07;
+
+  const moving = (keys['KeyW'] || keys['KeyA'] || keys['KeyS'] || keys['KeyD']) && player.onGround;
+  if (moving) {
+    walkT += dt * 9;
+    gx += Math.sin(walkT) * 0.012;
+    gy += Math.abs(Math.cos(walkT)) * 0.01 - 0.005;
+  }
+  if (reloading) {
+    const pr = 1 - Math.max(0, reloadT) / w.reload;
+    gy -= Math.sin(pr * Math.PI) * 0.16;
+  }
+  if (switchT > 0) {
+    gy -= Math.sin(Math.max(0, switchT) / 0.22 * Math.PI) * 0.14;
+    switchT -= dt;
+  }
+  guns[weaponIdx].position.set(gx, gy, gz);
+}
+

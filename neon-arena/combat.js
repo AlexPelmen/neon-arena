@@ -1,0 +1,138 @@
+'use strict';
+
+/* --------------------------- бой --------------------------- */
+
+function startReload() {
+  if (state !== 'playing' || reloading || mag >= WEAPONS[weaponIdx].mag) return;
+  reloading = true;
+  reloadT = WEAPONS[weaponIdx].reload;
+  reloadWrapEl.classList.remove('hidden');
+  Snd.reloadStart();
+}
+
+function shoot() {
+  const w = WEAPONS[weaponIdx];
+  mag--;
+  fireT = 0;
+  recoil = w.recoil;
+  pitch += 0.005 * w.recoil;
+  yaw += (Math.random() - 0.5) * 0.004 * w.recoil;
+  shake = Math.min(shake + w.shake, 1.3);
+  muzzleFlashT = 0.05;
+  if (w.snd === 'shotgun') Snd.shootShotgun();
+  else if (w.snd === 'sniper') Snd.shootSniper();
+  else Snd.shoot();
+
+  // pellets из камеры с разбросом текущего оружия
+  camera.getWorldDirection(camDir);
+  muzzleMarker.getWorldPosition(tmpV2);
+
+  const targets = enemyMeshes.concat(obstacleMeshes);
+  for (let p = 0; p < w.pellets; p++) {
+    tmpV1.copy(camDir);
+    tmpV1.x += (Math.random() - 0.5) * w.spread * 2;
+    tmpV1.y += (Math.random() - 0.5) * w.spread * 2;
+    tmpV1.normalize();
+    raycaster.set(camera.position, tmpV1);
+    raycaster.far = 250;
+    const hits = raycaster.intersectObjects(targets, true);
+
+    let hit = null;
+    for (const h of hits) {
+      if (h.object.type === 'LineSegments' || h.object.type === 'Line') continue;
+      hit = h;
+      break;
+    }
+
+    let point;
+    if (hit) {
+      point = hit.point;
+      const enemy = hit.object.userData.enemy;
+      if (enemy) {
+        damageEnemy(enemy, w.dmg, point);
+      } else {
+        burst(point, 0x9fd8ff, 4, 5); // искры по препятствию
+      }
+    } else {
+      point = tmpV3.copy(camera.position).addScaledVector(tmpV1, 150);
+    }
+    spawnTracer(tmpV2, point);
+  }
+
+  if (mag === 0) startReload();
+}
+
+function damageEnemy(enemy, dmg, point) {
+  enemy.hp -= dmg;
+  enemy.flashT = 0.08;
+  enemy.flinchT = 0.2;
+  enemy.mat.emissive.setHex(0xffffff);
+  enemy.mat.emissiveIntensity = 1.5;
+  enemy.matDark.emissive.setHex(0xffffff);
+  enemy.matDark.emissiveIntensity = 1.2;
+  const kx = enemy.mesh.position.x - player.x;
+  const kz = enemy.mesh.position.z - player.z;
+  const kd = Math.hypot(kx, kz) || 1;
+  const kb = enemy.isBoss ? 0.6 : 3.5;
+  enemy.knockX += (kx / kd) * kb;
+  enemy.knockZ += (kz / kd) * kb;
+  hitmarkerT = 0.12;
+  hitmarkerEl.classList.remove('hidden');
+  Snd.hit();
+  burst(point, enemy.color, 5, 6);
+  if (enemy.hp <= 0) killEnemy(enemy);
+}
+
+function killEnemy(enemy) {
+  const idx = enemies.indexOf(enemy);
+  if (idx === -1) return;
+  enemies.splice(idx, 1);
+  const mi = enemyMeshes.indexOf(enemy.mesh);
+  if (mi !== -1) enemyMeshes.splice(mi, 1);
+  const fdx = enemy.mesh.position.x - player.x;
+  const fdz = enemy.mesh.position.z - player.z;
+  const fd = Math.hypot(fdx, fdz) || 1;
+  const axis = new THREE.Vector3(fdz / fd, 0, -fdx / fd);
+  for (const m of enemy.mats) m.transparent = true;
+  dying.push({ mesh: enemy.mesh, mats: enemy.mats, t: 0, dur: enemy.isBoss ? 1.6 : 0.9, axis });
+  kills++;
+
+  combo++;
+  comboT = CFG.comboWindow;
+  const mult = Math.min(combo, CFG.maxCombo);
+  const pts = enemy.score * mult;
+  score += pts;
+
+  if (enemy.isBoss) {
+    burst(enemy.mesh.position, 0xffffff, 40, 16);
+    burst(enemy.mesh.position, enemy.color, 50, 12);
+    shake = Math.min(shake + 0.5, 1.3);
+    showBanner('БОСС ПОВЕРЖЕН');
+    bossRef = null;
+    bossHudEl.classList.add('hidden');
+    Snd.bossDie();
+  } else {
+    burst(enemy.mesh.position, enemy.color, 24, 11);
+    shake = Math.min(shake + 0.12, 1.3);
+    Snd.kill();
+  }
+
+  const sp = worldToScreen(enemy.mesh.position);
+  spawnPopup('+' + pts, sp.x, sp.y, mult >= 4 ? '#ff2d95' : '#00e5ff');
+
+  if (enemy.isBoss || Math.random() < CFG.orbChance) spawnOrb(enemy.mesh.position);
+}
+
+function damagePlayer(amount) {
+  if (state !== 'playing') return;
+  hp -= amount;
+  timeSinceDamage = 0;
+  dmgFlash = 0.4;
+  shake = Math.min(shake + amount * 0.03, 1.4);
+  Snd.hurt();
+  if (hp <= 0) {
+    hp = 0;
+    gameOver();
+  }
+}
+
