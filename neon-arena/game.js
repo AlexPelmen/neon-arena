@@ -35,10 +35,17 @@ const ENEMY_TYPES = {
   tank:   { hp: 240, speed: 3.6, radius: 1.5,  dmg: 26, score: 400, color: 0xa24bff },
 };
 
-const ENEMY_GEO = {
-  runner: new THREE.OctahedronGeometry(0.65, 0),
-  chaser: new THREE.BoxGeometry(1.3, 1.3, 1.3),
-  tank:   new THREE.IcosahedronGeometry(1.5, 0),
+const CREATURE_GEO = {
+  ball: new THREE.SphereGeometry(1, 14, 10),
+  limb: new THREE.CylinderGeometry(0.5, 0.38, 1, 8),
+  foot: new THREE.BoxGeometry(1, 1, 1),
+  spike: new THREE.ConeGeometry(0.5, 1, 6),
+};
+
+const CREATURE_DEFS = {
+  runner: { torso: [0.42, 0.50, 0.70], headR: 0.24, hipY: 0.92, legLen: 0.92, legThick: 0.15, armLen: 0.68, armThick: 0.12, lean: 0.38, strideAmp: 0.62, bob: 0.05, spikes: 0 },
+  chaser: { torso: [0.55, 0.62, 0.80], headR: 0.30, hipY: 1.05, legLen: 1.05, legThick: 0.20, armLen: 0.85, armThick: 0.16, lean: 0.14, strideAmp: 0.50, bob: 0.04, spikes: 0 },
+  tank:   { torso: [0.80, 0.75, 1.05], headR: 0.34, hipY: 1.15, legLen: 1.15, legThick: 0.30, armLen: 1.10, armThick: 0.24, lean: 0.10, strideAmp: 0.42, bob: 0.05, spikes: 2 },
 };
 
 const WEAPONS = [
@@ -48,9 +55,6 @@ const WEAPONS = [
 ];
 
 const BOSS = { hp: 1500, speed: 4.2, radius: 2.6, dmg: 30, score: 3000, color: 0xff1744 };
-const BOSS_GEO = new THREE.IcosahedronGeometry(BOSS.radius, 1);
-const BOSS_EDGE_GEO = new THREE.EdgesGeometry(BOSS_GEO);
-const BOSS_EDGE_MAT = new THREE.LineBasicMaterial({ color: 0xff6d00 });
 
 /* --------------------------- состояние --------------------------- */
 
@@ -88,6 +92,7 @@ const orbs = [];
 const particles = [];
 const tracers = [];
 const projectiles = [];
+const dying = [];
 let bossRef = null;
 
 // ввод
@@ -801,6 +806,132 @@ function pickType() {
   return 'runner';
 }
 
+function buildCreature(type, color) {
+  const def = CREATURE_DEFS[type];
+  const mat = new THREE.MeshStandardMaterial({
+    color,
+    emissive: color,
+    emissiveIntensity: 0.55,
+    roughness: 0.35,
+    metalness: 0.15,
+  });
+  const matDark = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(color).multiplyScalar(0.5),
+    emissive: color,
+    emissiveIntensity: 0.25,
+    roughness: 0.4,
+    metalness: 0.15,
+  });
+  const matEye = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    emissive: 0xffffff,
+    emissiveIntensity: 1.2,
+    roughness: 0.2,
+    metalness: 0.1,
+  });
+
+  // существо смотрит в +Z
+  const group = new THREE.Group();
+  const bodyRoot = new THREE.Group();
+  bodyRoot.rotation.x = def.lean;
+  group.add(bodyRoot);
+
+  const torsoCY = def.hipY + def.torso[1] * 0.45;
+  const headY = torsoCY + def.torso[1] * 0.5 + def.headR * 0.55;
+  const armY = torsoCY + def.torso[1] * 0.35;
+
+  const torso = new THREE.Mesh(CREATURE_GEO.ball, mat);
+  torso.scale.set(def.torso[0], def.torso[1], def.torso[2]);
+  torso.position.y = torsoCY;
+  bodyRoot.add(torso);
+
+  const head = new THREE.Mesh(CREATURE_GEO.ball, mat);
+  head.scale.setScalar(def.headR);
+  head.position.y = headY;
+  bodyRoot.add(head);
+
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(CREATURE_GEO.ball, matEye);
+    eye.scale.setScalar(def.headR * 0.22);
+    eye.position.set(side * def.headR * 0.45, headY + def.headR * 0.12, def.headR * 0.8);
+    bodyRoot.add(eye);
+  }
+
+  for (let i = 0; i < def.spikes; i++) {
+    const side = i === 0 ? -1 : 1;
+    const spike = new THREE.Mesh(CREATURE_GEO.spike, matDark);
+    spike.position.set(side * def.torso[0] * 0.85, armY + 0.12, -def.torso[2] * 0.15);
+    spike.rotation.z = -side * 0.55;
+    spike.rotation.x = -0.35;
+    spike.scale.set(0.24, 0.55, 0.24);
+    bodyRoot.add(spike);
+  }
+
+  const arms = [];
+  for (const side of [-1, 1]) {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(side * (def.torso[0] + def.armThick * 0.7), armY, 0);
+    bodyRoot.add(shoulder);
+
+    const upperLen = def.armLen * 0.55;
+    const upper = new THREE.Mesh(CREATURE_GEO.limb, mat);
+    upper.scale.set(def.armThick * 2, upperLen, def.armThick * 2);
+    upper.position.y = -upperLen / 2;
+    shoulder.add(upper);
+
+    const elbow = new THREE.Group();
+    elbow.position.y = -upperLen;
+    elbow.rotation.x = -0.3;
+    shoulder.add(elbow);
+
+    const foreLen = def.armLen * 0.45;
+    const fore = new THREE.Mesh(CREATURE_GEO.limb, mat);
+    fore.scale.set(def.armThick * 1.7, foreLen, def.armThick * 1.7);
+    fore.position.y = -foreLen / 2;
+    elbow.add(fore);
+
+    const claw = new THREE.Mesh(CREATURE_GEO.spike, matDark);
+    claw.rotation.x = Math.PI;
+    claw.scale.set(def.armThick * 1.8, 0.3, def.armThick * 1.8);
+    claw.position.y = -foreLen - 0.12;
+    elbow.add(claw);
+
+    arms.push({ shoulder, elbow });
+  }
+
+  const legs = [];
+  for (const side of [-1, 1]) {
+    const hip = new THREE.Group();
+    hip.position.set(side * def.torso[0] * 0.55, def.hipY, 0);
+    group.add(hip);
+
+    const thighLen = def.legLen * 0.55;
+    const thigh = new THREE.Mesh(CREATURE_GEO.limb, mat);
+    thigh.scale.set(def.legThick * 2, thighLen, def.legThick * 2);
+    thigh.position.y = -thighLen / 2;
+    hip.add(thigh);
+
+    const knee = new THREE.Group();
+    knee.position.y = -thighLen;
+    hip.add(knee);
+
+    const shinLen = def.legLen * 0.45;
+    const shin = new THREE.Mesh(CREATURE_GEO.limb, mat);
+    shin.scale.set(def.legThick * 1.7, shinLen, def.legThick * 1.7);
+    shin.position.y = -shinLen / 2;
+    knee.add(shin);
+
+    const foot = new THREE.Mesh(CREATURE_GEO.foot, matDark);
+    foot.scale.set(def.legThick * 2.8, 0.12, def.legThick * 3.6);
+    foot.position.set(0, -shinLen + 0.06, 0.12);
+    knee.add(foot);
+
+    legs.push({ hip, knee });
+  }
+
+  return { group, bodyRoot, mat, matDark, matEye, arms, legs };
+}
+
 function spawnEnemy() {
   const type = pickType();
   const t = ENEMY_TYPES[type];
@@ -819,32 +950,34 @@ function spawnEnemy() {
     if (dx * dx + dz * dz > 14 * 14) break;
   }
 
-  const mat = new THREE.MeshStandardMaterial({
-    color: t.color,
-    emissive: t.color,
-    emissiveIntensity: 0.55,
-    roughness: 0.35,
-    metalness: 0.15,
-  });
-  const mesh = new THREE.Mesh(ENEMY_GEO[type], mat);
+  const rig = buildCreature(type, t.color);
+  const mesh = rig.group;
   const enemy = {
-    mesh, mat, type, color: t.color,
+    mesh,
+    mat: rig.mat,
+    matDark: rig.matDark,
+    rig,
+    def: CREATURE_DEFS[type],
+    type, color: t.color,
     hp: t.hp * (1 + wave * 0.05),
     speed: t.speed * Math.min(1 + wave * 0.04, 1.5),
     radius: t.radius,
     dmg: t.dmg,
     score: t.score,
-    hoverY: t.radius + 0.55,
-    bobPhase: Math.random() * Math.PI * 2,
+    walkPhase: Math.random() * Math.PI * 2,
+    faceYaw: Math.atan2(player.x - x, player.z - z),
+    knockX: 0, knockZ: 0,
+    flinchT: 0,
+    baseScale: 1,
+    mats: [rig.mat, rig.matDark, rig.matEye],
     hitCd: 0,
     flashT: 0,
     spawnT: 0,
-    roll: 0,
-    spin: (Math.random() < 0.5 ? -1 : 1) * (0.8 + Math.random() * 1.6),
   };
-  mesh.position.set(x, enemy.hoverY, z);
+  mesh.position.set(x, 0, z);
+  mesh.rotation.y = enemy.faceYaw;
   mesh.scale.setScalar(0.01);
-  mesh.userData.enemy = enemy;
+  mesh.traverse(o => { o.userData.enemy = enemy; });
   scene.add(mesh);
   enemies.push(enemy);
   enemyMeshes.push(mesh);
@@ -853,7 +986,6 @@ function spawnEnemy() {
 
 function updateEnemies(dt) {
   const px = player.x, pz = player.z;
-  const chestY = player.y + 1.1;
 
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
@@ -861,7 +993,7 @@ function updateEnemies(dt) {
     // появление: увеличение масштаба за 0.4 сек
     if (e.spawnT < 0.4) {
       e.spawnT += dt;
-      e.mesh.scale.setScalar(Math.min(1, e.spawnT / 0.4));
+      e.mesh.scale.setScalar(e.baseScale * Math.min(1, e.spawnT / 0.4));
     }
 
     // вспышка при попадании
@@ -870,10 +1002,13 @@ function updateEnemies(dt) {
       if (e.flashT <= 0) {
         e.mat.emissive.setHex(e.color);
         e.mat.emissiveIntensity = e.isBoss ? 0.6 : 0.55;
+        e.matDark.emissive.setHex(e.color);
+        e.matDark.emissiveIntensity = 0.25;
       }
     }
+    if (e.flinchT > 0) e.flinchT -= dt;
 
-    // движение к игроку (дроны игнорируют препятствия)
+    // движение к игроку (существа игнорируют препятствия)
     let dx = px - e.mesh.position.x;
     let dz = pz - e.mesh.position.z;
     const d = Math.hypot(dx, dz);
@@ -890,27 +1025,47 @@ function updateEnemies(dt) {
       e.volleyT -= dt;
       if (e.volleyT <= 0 && d < 26) { e.volleyT = 1.6; fireBossVolley(e); }
     }
+    // отбрасывание от попаданий
+    e.mesh.position.x += e.knockX * dt;
+    e.mesh.position.z += e.knockZ * dt;
+    e.knockX *= Math.max(0, 1 - dt * 6);
+    e.knockZ *= Math.max(0, 1 - dt * 6);
+    if (Math.abs(e.knockX) < 0.01) e.knockX = 0;
+    if (Math.abs(e.knockZ) < 0.01) e.knockZ = 0;
+
     e.mesh.position.x += dx * spd * dt;
     e.mesh.position.z += dz * spd * dt;
     e.mesh.position.x = clamp(e.mesh.position.x, -28.5, 28.5);
     e.mesh.position.z = clamp(e.mesh.position.z, -28.5, 28.5);
 
-    // парение
-    e.bobPhase += dt * 3;
-    e.mesh.position.y = e.hoverY + Math.sin(e.bobPhase) * 0.22;
+    // разворот к игроку
+    const wantYaw = Math.atan2(px - e.mesh.position.x, pz - e.mesh.position.z);
+    let dyaw = wantYaw - e.faceYaw;
+    while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+    while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+    e.faceYaw += dyaw * Math.min(1, dt * 10);
+    e.mesh.rotation.y = e.faceYaw;
 
-    // взгляд на игрока + continual крен
-    e.mesh.lookAt(camera.position);
-    e.roll += e.spin * dt;
-    e.mesh.rotation.z = e.roll;
+    // анимация ходьбы
+    const walkFreq = clamp(e.speed * 0.32, 0.9, 3.4);
+    e.walkPhase += dt * walkFreq * Math.min(2, spd / e.speed);
+    const s = Math.sin(e.walkPhase);
+    const amp = e.def.strideAmp;
+    const rig = e.rig;
+    rig.legs[0].hip.rotation.x = -s * amp;
+    rig.legs[1].hip.rotation.x = s * amp;
+    rig.legs[0].knee.rotation.x = Math.max(0, s) * 0.6;
+    rig.legs[1].knee.rotation.x = Math.max(0, -s) * 0.6;
+    rig.arms[0].shoulder.rotation.x = s * amp * 0.7;
+    rig.arms[1].shoulder.rotation.x = -s * amp * 0.7;
+    rig.bodyRoot.position.y = Math.abs(Math.cos(e.walkPhase)) * e.def.bob;
+    rig.bodyRoot.rotation.x = e.def.lean - Math.max(0, e.flinchT / 0.2) * 0.5;
 
     // контактный урон
     e.hitCd -= dt;
     const cdx = e.mesh.position.x - px;
     const cdz = e.mesh.position.z - pz;
-    const cdy = e.mesh.position.y - chestY;
-    const dist = Math.sqrt(cdx * cdx + cdz * cdz + cdy * cdy);
-    if (dist < e.radius + 0.7 && e.hitCd <= 0) {
+    if (Math.hypot(cdx, cdz) < e.radius + 0.7 && e.hitCd <= 0) {
       e.hitCd = e.isBoss ? 1.0 : 0.85;
       damagePlayer(e.dmg);
       if (state !== 'playing') return; // игрок погиб
@@ -939,6 +1094,23 @@ function updateEnemies(dt) {
   }
 }
 
+function updateDying(dt) {
+  for (let i = dying.length - 1; i >= 0; i--) {
+    const c = dying[i];
+    c.t += dt;
+    const k = Math.min(1, c.t / c.dur);
+    c.mesh.rotateOnWorldAxis(c.axis, dt * (Math.PI / c.dur) * 1.4);
+    c.mesh.position.y = -k * 0.5;
+    const op = 1 - k * k;
+    for (const m of c.mats) m.opacity = op;
+    if (k >= 1) {
+      scene.remove(c.mesh);
+      for (const m of c.mats) m.dispose();
+      dying.splice(i, 1);
+    }
+  }
+}
+
 /* --------------------------- босс и снаряды --------------------------- */
 
 const PROJ_GEO = new THREE.IcosahedronGeometry(0.28, 1);
@@ -946,20 +1118,30 @@ const PROJ_MAT = new THREE.MeshBasicMaterial({ color: 0xff1744 });
 
 function spawnBoss(level) {
   const hp = BOSS.hp * (1 + (level - 1) * 0.5);
-  const mesh = new THREE.Mesh(BOSS_GEO, new THREE.MeshStandardMaterial({
-    color: 0x1a0208, emissive: BOSS.color, emissiveIntensity: 0.6, roughness: 0.3, metalness: 0.2 }));
-  mesh.add(new THREE.LineSegments(BOSS_EDGE_GEO, BOSS_EDGE_MAT));
+  const rig = buildCreature('tank', BOSS.color);
+  const mesh = rig.group;
   const enemy = {
-    mesh, mat: mesh.material, color: BOSS.color, hp, maxHp: hp,
+    mesh,
+    mat: rig.mat,
+    matDark: rig.matDark,
+    rig,
+    def: CREATURE_DEFS.tank,
+    color: BOSS.color, hp, maxHp: hp,
     speed: BOSS.speed * Math.min(1 + (level - 1) * 0.06, 1.4),
     radius: BOSS.radius, dmg: BOSS.dmg + (level - 1) * 4, score: BOSS.score,
-    hoverY: BOSS.radius + 0.9, bobPhase: Math.random() * Math.PI * 2,
-    hitCd: 0, flashT: 0, spawnT: 0, roll: 0, spin: 0.35, isBoss: true,
+    walkPhase: Math.random() * Math.PI * 2,
+    faceYaw: Math.atan2(player.x, player.z + 20),
+    knockX: 0, knockZ: 0,
+    flinchT: 0,
+    baseScale: 1.9,
+    mats: [rig.mat, rig.matDark, rig.matEye],
+    hitCd: 0, flashT: 0, spawnT: 0, isBoss: true,
     volleyT: 2.5, chargeCd: 3, chargeT: 0, dashX: 0, dashZ: 0,
   };
-  mesh.position.set(0, enemy.hoverY, -20);
+  mesh.position.set(0, 0, -20);
+  mesh.rotation.y = enemy.faceYaw;
   mesh.scale.setScalar(0.01);
-  mesh.userData.enemy = enemy;
+  mesh.traverse(o => { o.userData.enemy = enemy; });
   scene.add(mesh); enemies.push(enemy); enemyMeshes.push(mesh); bossRef = enemy;
   burst(mesh.position, BOSS.color, 30, 12);
   Snd.bossAlarm();
@@ -1076,12 +1258,19 @@ function shoot() {
     tmpV1.normalize();
     raycaster.set(camera.position, tmpV1);
     raycaster.far = 250;
-    const hits = raycaster.intersectObjects(targets, false);
+    const hits = raycaster.intersectObjects(targets, true);
+
+    let hit = null;
+    for (const h of hits) {
+      if (h.object.type === 'LineSegments' || h.object.type === 'Line') continue;
+      hit = h;
+      break;
+    }
 
     let point;
-    if (hits.length > 0) {
-      point = hits[0].point;
-      const enemy = hits[0].object.userData.enemy;
+    if (hit) {
+      point = hit.point;
+      const enemy = hit.object.userData.enemy;
       if (enemy) {
         damageEnemy(enemy, w.dmg, point);
       } else {
@@ -1099,8 +1288,17 @@ function shoot() {
 function damageEnemy(enemy, dmg, point) {
   enemy.hp -= dmg;
   enemy.flashT = 0.08;
+  enemy.flinchT = 0.2;
   enemy.mat.emissive.setHex(0xffffff);
   enemy.mat.emissiveIntensity = 1.5;
+  enemy.matDark.emissive.setHex(0xffffff);
+  enemy.matDark.emissiveIntensity = 1.2;
+  const kx = enemy.mesh.position.x - player.x;
+  const kz = enemy.mesh.position.z - player.z;
+  const kd = Math.hypot(kx, kz) || 1;
+  const kb = enemy.isBoss ? 0.6 : 3.5;
+  enemy.knockX += (kx / kd) * kb;
+  enemy.knockZ += (kz / kd) * kb;
   hitmarkerT = 0.12;
   hitmarkerEl.classList.remove('hidden');
   Snd.hit();
@@ -1114,8 +1312,12 @@ function killEnemy(enemy) {
   enemies.splice(idx, 1);
   const mi = enemyMeshes.indexOf(enemy.mesh);
   if (mi !== -1) enemyMeshes.splice(mi, 1);
-  scene.remove(enemy.mesh);
-  enemy.mat.dispose();
+  const fdx = enemy.mesh.position.x - player.x;
+  const fdz = enemy.mesh.position.z - player.z;
+  const fd = Math.hypot(fdx, fdz) || 1;
+  const axis = new THREE.Vector3(fdz / fd, 0, -fdx / fd);
+  for (const m of enemy.mats) m.transparent = true;
+  dying.push({ mesh: enemy.mesh, mats: enemy.mats, t: 0, dur: enemy.isBoss ? 1.6 : 0.9, axis });
   kills++;
 
   combo++;
@@ -1317,9 +1519,11 @@ function updateWeapon(dt) {
 
 function startGame() {
   // очистка сущностей
-  for (const e of enemies) { scene.remove(e.mesh); e.mat.dispose(); }
+  for (const e of enemies) { scene.remove(e.mesh); for (const m of e.mats) m.dispose(); }
   enemies.length = 0;
   enemyMeshes.length = 0;
+  for (const c of dying) { scene.remove(c.mesh); for (const m of c.mats) m.dispose(); }
+  dying.length = 0;
   for (const o of orbs) scene.remove(o.mesh);
   orbs.length = 0;
   for (const p of particles) { p.active = false; p.mesh.visible = false; }
@@ -1500,6 +1704,7 @@ function frame(now) {
     updatePlayer(dt);
     updateWeapon(dt);
     updateEnemies(dt);
+    updateDying(dt);
     updateProjectiles(dt);
     updateWave(dt);
     updateOrbs(dt);
