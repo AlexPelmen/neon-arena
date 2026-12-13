@@ -54,6 +54,62 @@ function spawnEnemy() {
   burst(mesh.position, t.color, 10, 6);
 }
 
+// объезд ящиков: подкручиваем направление движения вокруг препятствия
+function steerAroundCrates(e, dx, dz) {
+  const ex = e.mesh.position.x, ez = e.mesh.position.z;
+  const look = e.radius + 1.6;
+  let sx = 0, sz = 0;
+  for (const c of crateAABBs) {
+    // ближайшая точка AABB к существу
+    const cx = clamp(ex, c.minX, c.maxX);
+    const cz = clamp(ez, c.minZ, c.maxZ);
+    const ox = cx - ex, oz = cz - ez;
+    const od = Math.hypot(ox, oz);
+    if (od >= look || od < 1e-4) continue;
+    const nx = ox / od, nz = oz / od;
+    const ahead = nx * dx + nz * dz;
+    if (ahead <= 0.2) continue; // препятствие не впереди — не мешаем
+    // касательная к препятствию; сторону выбираем в сторону игрока
+    let tx = -nz, tz = nx;
+    if (tx * (player.x - ex) + tz * (player.z - ez) < 0) { tx = -tx; tz = -tz; }
+    const w = (1 - od / look) * ahead; // сильнее — ближе и «прямиком»
+    sx += tx * w; sz += tz * w;
+  }
+  if (sx === 0 && sz === 0) return [dx, dz];
+  const mx = dx + sx, mz = dz + sz;
+  const m = Math.hypot(mx, mz);
+  if (m < 1e-4) return [dx, dz];
+  return [mx / m, mz / m];
+}
+
+// выталкивание существ из ящиков (зеркало collideCrates для игрока)
+function collideEnemyCrates(e) {
+  for (const c of crateAABBs) {
+    const cx = clamp(e.mesh.position.x, c.minX, c.maxX);
+    const cz = clamp(e.mesh.position.z, c.minZ, c.maxZ);
+    const dx = e.mesh.position.x - cx;
+    const dz = e.mesh.position.z - cz;
+    const d2 = dx * dx + dz * dz;
+    if (d2 >= e.radius * e.radius) continue;
+    if (d2 > 1e-6) {
+      const d = Math.sqrt(d2);
+      e.mesh.position.x = cx + (dx / d) * e.radius;
+      e.mesh.position.z = cz + (dz / d) * e.radius;
+    } else {
+      // центр внутри AABB — выталкиваем по ближайшей грани
+      const left = e.mesh.position.x - c.minX;
+      const right = c.maxX - e.mesh.position.x;
+      const back = e.mesh.position.z - c.minZ;
+      const front = c.maxZ - e.mesh.position.z;
+      const m = Math.min(left, right, back, front);
+      if (m === left) e.mesh.position.x = c.minX - e.radius;
+      else if (m === right) e.mesh.position.x = c.maxX + e.radius;
+      else if (m === back) e.mesh.position.z = c.minZ - e.radius;
+      else e.mesh.position.z = c.maxZ + e.radius;
+    }
+  }
+}
+
 function updateEnemies(dt) {
   const px = player.x, pz = player.z;
 
@@ -78,7 +134,7 @@ function updateEnemies(dt) {
     }
     if (e.flinchT > 0) e.flinchT -= dt;
 
-    // движение к игроку (существа игнорируют препятствия)
+    // движение к игроку, вокруг ящиков — объезд
     let dx = px - e.mesh.position.x;
     let dz = pz - e.mesh.position.z;
     const d = Math.hypot(dx, dz);
@@ -95,6 +151,9 @@ function updateEnemies(dt) {
       e.volleyT -= dt;
       if (e.volleyT <= 0 && d < 26) { e.volleyT = 1.6; fireBossVolley(e); }
     }
+    // объезд ящиков (в том числе для рывка босса)
+    const steered = steerAroundCrates(e, dx, dz);
+    dx = steered[0]; dz = steered[1];
     // отбрасывание от попаданий
     e.mesh.position.x += e.knockX * dt;
     e.mesh.position.z += e.knockZ * dt;
@@ -107,6 +166,7 @@ function updateEnemies(dt) {
     e.mesh.position.z += dz * spd * dt;
     e.mesh.position.x = clamp(e.mesh.position.x, -28.5, 28.5);
     e.mesh.position.z = clamp(e.mesh.position.z, -28.5, 28.5);
+    collideEnemyCrates(e);
 
     // разворот к игроку
     const wantYaw = Math.atan2(px - e.mesh.position.x, pz - e.mesh.position.z);
