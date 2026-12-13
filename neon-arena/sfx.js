@@ -61,6 +61,32 @@ const Snd = {
   hit()         { this.tone('triangle', 950, 480, 0.06, 0.09); },
   kill()        { this.tone('sawtooth', 320, 45, 0.22, 0.14); this.noise(0.18, 0.10, 1600, 120, 'lowpass'); },
   hurt()        { this.tone('sawtooth', 150, 55, 0.24, 0.16); },
+  dash() {
+    if (!this.ctx || !this.noiseBuf) return;
+    const t = this.ctx.currentTime;
+    // протяжный шумовой «вжух» ~1 сек с удержанием громкости
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.Q.value = 0.7;
+    filt.frequency.setValueAtTime(220, t);
+    filt.frequency.exponentialRampToValueAtTime(3400, t + 0.55);
+    filt.frequency.exponentialRampToValueAtTime(500, t + 1.05);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.55, t + 0.07);
+    g.gain.setValueAtTime(0.55, t + 0.5);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.05);
+    src.connect(filt);
+    filt.connect(g);
+    g.connect(this.ctx.destination);
+    src.start(t);
+    src.stop(t + 1.1);
+    this.tone('sine', 180, 42, 0.7, 0.3);          // саб-удар для веса
+    this.noise(0.8, 0.15, 3000, 800, 'bandpass', 0.15); // хвост-свист
+  },
   collapse()    { this.tone('sawtooth', 150, 45, 0.4, 0.14); this.noise(0.35, 0.10, 800, 100, 'lowpass'); },
   getUp()       { this.tone('sawtooth', 55, 200, 0.22, 0.10); },
   reloadStart() { this.tone('square', 240, 170, 0.07, 0.07); },

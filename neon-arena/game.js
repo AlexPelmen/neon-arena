@@ -3,7 +3,7 @@
 /* =====================================================================
    NEON ARENA — быстрый неоновый 3D-шутер на Three.js r128
    Управление: WASD — движение, мышь — обзор, ЛКМ — огонь,
-   Shift — спринт, Пробел — прыжок, R — перезарядка, Esc — пауза.
+   Shift — рывок, Пробел — прыжок, R — перезарядка, Esc — пауза.
    ===================================================================== */
 
 /* --------------------------- состояния и экраны --------------------------- */
@@ -33,6 +33,7 @@ function startGame() {
   yaw = 0; pitch = 0;
   player.x = 0; player.y = 0; player.z = 10; player.vy = 0; player.onGround = true; player.airJumps = 0;
   player.kx = 0; player.kz = 0;
+  dashT = 0; dashCdT = 0; dashIFrameT = 0;
   shake = 0; dmgFlash = 0; hitmarkerT = 0; lastVigOp = -1;
   waveActive = false; waveBreakT = 0; toSpawn = 0; spawnT = 0;
 
@@ -100,6 +101,7 @@ function requestLock() {
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) tryAirJump(); }
+  if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) tryDash();
   if (e.code === 'KeyR') startReload();
   if (e.code === 'Digit1') switchWeapon(0);
   if (e.code === 'Digit2') switchWeapon(1);
@@ -196,6 +198,7 @@ function frame(now) {
     updatePlayer(dt);
     updateWeapon(dt);
     updateEnemies(dt);
+    dashHitEnemies();
     updateDying(dt);
     updateProjectiles(dt);
     updateWave(dt);

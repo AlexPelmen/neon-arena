@@ -132,6 +132,7 @@ function killEnemy(enemy) {
 
 function damagePlayer(amount, srcX, srcZ) {
   if (state !== 'playing') return;
+  if (dashIFrameT > 0) return; // неуязвимость: рывок + окно после
   hp -= amount;
   timeSinceDamage = 0;
   dmgFlash = 0.4;
@@ -155,6 +156,23 @@ function damagePlayer(amount, srcX, srcZ) {
   if (hp <= 0) {
     hp = 0;
     gameOver();
+  }
+}
+
+// рывок сбивает врагов с ног без урона
+function dashHitEnemies() {
+  if (dashT <= 0) return;
+  for (const e of enemies) {
+    if (e.halfDone || e.downT > 0) continue; // уже лежат / уже сброшены этим рывком
+    const dx = e.mesh.position.x - player.x;
+    const dz = e.mesh.position.z - player.z;
+    const r = e.radius + CFG.playerRadius + 1.0; // широкий радиус — рывок сбивает группу врагов
+    if (dx * dx + dz * dz > r * r) continue;
+    if (Math.abs(e.mesh.position.y - player.y) > 2) continue;
+    startCollapse(e); // падение без изменения HP
+    e.knockX += dashDX * CFG.dashKnock;
+    e.knockZ += dashDZ * CFG.dashKnock;
+    burst(e.mesh.position, e.color, 8, 6);
   }
 }
 

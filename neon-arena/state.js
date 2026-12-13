@@ -17,6 +17,8 @@ let reloading = false, reloadT = 0;
 let firing = false, fireT = 0, recoil = 0;
 let muzzleFlashT = 0;
 let walkT = 0;
+let dashT = 0, dashCdT = 0, dashIFrameT = 0; // рывок: длительность / восстановление / окно неуязвимости
+let dashDX = 0, dashDZ = 0; // направление рывка
 
 // прогресс
 let score = 0, kills = 0, wave = 0, elapsed = 0;

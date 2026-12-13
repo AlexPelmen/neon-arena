@@ -55,6 +55,33 @@ function tryAirJump() {
   }
 }
 
+// рывок (Shift): в направлении движения, неуязвимость, восстановление 3 сек
+function tryDash() {
+  if (state !== 'playing' || dashCdT > 0) return;
+  let mz = 0, mx = 0;
+  if (keys['KeyW']) mz += 1;
+  if (keys['KeyS']) mz -= 1;
+  if (keys['KeyD']) mx += 1;
+  if (keys['KeyA']) mx -= 1;
+  let dx, dz;
+  if (mx !== 0 || mz !== 0) {
+    const sin = Math.sin(yaw), cos = Math.cos(yaw);
+    dx = -sin * mz + cos * mx;
+    dz = -cos * mz - sin * mx;
+    const inv = 1 / Math.hypot(dx, dz);
+    dx *= inv;
+    dz *= inv;
+  } else {
+    dx = -Math.sin(yaw); // без движения — рывок вперёд по взгляду
+    dz = -Math.cos(yaw);
+  }
+  dashDX = dx; dashDZ = dz;
+  dashT = CFG.dashTime;
+  dashIFrameT = CFG.dashIframe;
+  dashCdT = CFG.dashCd;
+  Snd.dash();
+}
+
 function updatePlayer(dt) {
   // движение относительно взгляда
   let mx = 0, mz = 0;
@@ -62,11 +89,16 @@ function updatePlayer(dt) {
   if (keys['KeyS']) mz -= 1;
   if (keys['KeyD']) mx += 1;
   if (keys['KeyA']) mx -= 1;
-  const sprint = !!(keys['ShiftLeft'] || keys['ShiftRight']);
   const moving = mx !== 0 || mz !== 0;
-  const speed = CFG.playerSpeed * (sprint ? CFG.sprintMult : 1);
+  const speed = CFG.playerSpeed * CFG.sprintMult; // персонаж всегда бежит
 
-  if (moving) {
+  if (dashT > 0) {
+    // рывок: быстрый сдвиг в выбранном направлении
+    dashT -= dt;
+    const dashSpeed = CFG.dashDist / CFG.dashTime;
+    player.x += dashDX * dashSpeed * dt;
+    player.z += dashDZ * dashSpeed * dt;
+  } else if (moving) {
     const sin = Math.sin(yaw), cos = Math.cos(yaw);
     let dx = -sin * mz + cos * mx;
     let dz = -cos * mz - sin * mx;
@@ -76,6 +108,8 @@ function updatePlayer(dt) {
     player.x += dx * speed * dt;
     player.z += dz * speed * dt;
   }
+  if (dashCdT > 0) dashCdT -= dt;
+  if (dashIFrameT > 0) dashIFrameT -= dt;
 
   // отбрасывание после получения урона
   player.x += player.kx * dt;
@@ -130,6 +164,7 @@ function updatePlayer(dt) {
   }
 
   // тряска камеры
+  if (dashT > 0) shake = Math.max(shake, CFG.dashShake); // устойчивая тряска во время рывка
   shake *= Math.exp(-6 * dt);
   if (shake < 0.001) shake = 0;
 
@@ -138,18 +173,19 @@ function updatePlayer(dt) {
   if (moving && player.onGround) walkT += dt * 12;
   const bobY = Math.sin(walkT * 2) * 0.035 * walkBobAmp;
   const bobRoll = Math.sin(walkT) * 0.03 * walkBobAmp;
+  const dashRoll = 0.12 * Math.sin(Math.PI * Math.max(0, dashT) / CFG.dashTime); // крен при рывке
 
   camera.position.set(
     player.x + (Math.random() - 0.5) * shake * 0.3,
     player.y + CFG.eyeHeight + (Math.random() - 0.5) * shake * 0.3 + bobY,
     player.z + (Math.random() - 0.5) * shake * 0.3
   );
-  camera.rotation.set(pitch, yaw, bobRoll);
+  camera.rotation.set(pitch, yaw, bobRoll + dashRoll);
 
-  // FOV-кик при спринте
-  const targetFov = (sprint && moving) ? 85 : 75;
+  // FOV-кик: рывок — резкий вылет до dashFov, бег — плавный
+  const targetFov = dashT > 0 ? CFG.dashFov : (moving ? 85 : 75);
   if (Math.abs(camera.fov - targetFov) > 0.1) {
-    camera.fov += (targetFov - camera.fov) * Math.min(1, 8 * dt);
+    camera.fov += (targetFov - camera.fov) * Math.min(1, (dashT > 0 ? 18 : 8) * dt);
     camera.updateProjectionMatrix();
   }
 }
