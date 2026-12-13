@@ -25,9 +25,11 @@ function spawnBoss(level) {
     baseScale: 1.9,
     mats: [rig.mat, rig.matDark, rig.matEye],
     hitCd: 0, flashT: 0, spawnT: 0, isBoss: true,
+    downT: 0, downDur: 0, halfDone: false, lift: 0,
     volleyT: 2.5, chargeCd: 3, chargeT: 0, dashX: 0, dashZ: 0,
   };
   mesh.position.set(0, 0, -20);
+  mesh.rotation.order = 'YXZ';
   mesh.rotation.y = enemy.faceYaw;
   mesh.scale.setScalar(0.01);
   mesh.traverse(o => { o.userData.enemy = enemy; });

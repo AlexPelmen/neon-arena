@@ -15,8 +15,8 @@ function shoot() {
   mag--;
   fireT = 0;
   recoil = w.recoil;
-  pitch += 0.005 * w.recoil;
-  yaw += (Math.random() - 0.5) * 0.004 * w.recoil;
+  pitch += 0.012 * w.recoil;
+  yaw += (Math.random() - 0.5) * 0.010 * w.recoil;
   shake = Math.min(shake + w.shake, 1.3);
   muzzleFlashT = 0.05;
   if (w.snd === 'shotgun') Snd.shootShotgun();
@@ -81,6 +81,7 @@ function damageEnemy(enemy, dmg, point) {
   Snd.hit();
   burst(point, enemy.color, 5, 6);
   if (enemy.hp <= 0) killEnemy(enemy);
+  else if (!enemy.halfDone && enemy.hp <= enemy.maxHp / 2) startCollapse(enemy);
 }
 
 function killEnemy(enemy) {

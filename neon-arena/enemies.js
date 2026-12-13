@@ -30,6 +30,7 @@ function spawnEnemy() {
     def: CREATURE_DEFS[type],
     type, color: t.color,
     hp: t.hp * (1 + wave * 0.05),
+    maxHp: t.hp * (1 + wave * 0.05),
     speed: t.speed * Math.min(1 + wave * 0.04, 1.5),
     radius: t.radius,
     dmg: t.dmg,
@@ -38,6 +39,7 @@ function spawnEnemy() {
     faceYaw: Math.atan2(player.x - x, player.z - z),
     knockX: 0, knockZ: 0,
     flinchT: 0,
+    downT: 0, downDur: 0, halfDone: false, lift: 0,
     baseScale: 1,
     mats: [rig.mat, rig.matDark, rig.matEye],
     hitCd: 0,
@@ -45,6 +47,7 @@ function spawnEnemy() {
     spawnT: 0,
   };
   mesh.position.set(x, 0, z);
+  mesh.rotation.order = 'YXZ'; // наклон при падении — вокруг локальной оси X
   mesh.rotation.y = enemy.faceYaw;
   mesh.scale.setScalar(0.01);
   mesh.traverse(o => { o.userData.enemy = enemy; });
@@ -133,6 +136,9 @@ function updateEnemies(dt) {
       }
     }
     if (e.flinchT > 0) e.flinchT -= dt;
+
+    // при половинном HP: падение и конвульсии — движение приостановлено
+    if (e.downT > 0) { updateCollapse(e, dt); continue; }
 
     // движение к игроку, вокруг ящиков — объезд
     let dx = px - e.mesh.position.x;

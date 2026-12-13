@@ -61,6 +61,8 @@ const Snd = {
   hit()         { this.tone('triangle', 950, 480, 0.06, 0.09); },
   kill()        { this.tone('sawtooth', 320, 45, 0.22, 0.14); this.noise(0.18, 0.10, 1600, 120, 'lowpass'); },
   hurt()        { this.tone('sawtooth', 150, 55, 0.24, 0.16); },
+  collapse()    { this.tone('sawtooth', 150, 45, 0.4, 0.14); this.noise(0.35, 0.10, 800, 100, 'lowpass'); },
+  getUp()       { this.tone('sawtooth', 55, 200, 0.22, 0.10); },
   reloadStart() { this.tone('square', 240, 170, 0.07, 0.07); },
   reloadEnd()   { this.tone('square', 480, 760, 0.08, 0.09); },
   orb()         { this.tone('sine', 620, 1240, 0.14, 0.10); },

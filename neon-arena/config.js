@@ -43,9 +43,9 @@ const CREATURE_DEFS = {
 };
 
 const WEAPONS = [
-  { name: 'ШТУРМ', dmg: 25,  interval: 0.105, mag: 30, reload: 1.35, spread: 0.014, pellets: 1, auto: true,  recoil: 1.0, shake: 0,    color: 0x00e5ff, snd: 'rifle' },
-  { name: 'ДРОБЬ', dmg: 14,  interval: 0.8,   mag: 6,  reload: 2.1,  spread: 0.085, pellets: 8, auto: false, recoil: 2.2, shake: 0.28, color: 0xff9500, snd: 'shotgun' },
-  { name: 'СНАЙП', dmg: 130, interval: 1.05,  mag: 5,  reload: 1.9,  spread: 0.002, pellets: 1, auto: false, recoil: 2.6, shake: 0.4,  color: 0xa24bff, snd: 'sniper' },
+  { name: 'ШТУРМ', dmg: 25,  interval: 0.105, mag: 30, reload: 1.35, spread: 0.028, pellets: 1, auto: true,  recoil: 2.0, shake: 0,    color: 0x00e5ff, snd: 'rifle' },
+  { name: 'ДРОБЬ', dmg: 14,  interval: 0.8,   mag: 6,  reload: 2.1,  spread: 0.12,  pellets: 8, auto: false, recoil: 5.5, shake: 0.28, color: 0xff9500, snd: 'shotgun' },
+  { name: 'СНАЙП', dmg: 130, interval: 1.05,  mag: 5,  reload: 1.9,  spread: 0.005, pellets: 1, auto: false, recoil: 7.0, shake: 0.4,  color: 0xa24bff, snd: 'sniper' },
 ];
 
 const BOSS = { hp: 1500, speed: 4.2, radius: 2.6, dmg: 30, score: 3000, color: 0xff1744 };

@@ -154,7 +154,7 @@ function updateWeapon(dt) {
 
   // отдача, покачивание при ходьбе, кивок при перезарядке
   recoil = Math.max(0, recoil - dt * 6);
-  let gx = GUN_POS.x, gy = GUN_POS.y, gz = GUN_POS.z + recoil * 0.07;
+  let gx = GUN_POS.x, gy = GUN_POS.y, gz = GUN_POS.z + Math.min(recoil * 0.07, 0.16);
 
   const moving = (keys['KeyW'] || keys['KeyA'] || keys['KeyS'] || keys['KeyD']) && player.onGround;
   if (moving) {

@@ -10,5 +10,5 @@
 - Check that all HTML tags are properly closed.
 - Run available tests before reporting success.
 - If the same fix fails twice, stop and explain why.
-- Never repeat a failed tool call without changing your approach.
 - Keep responses concise.
+- Use SOLID. One file can't be more then 250 lines
