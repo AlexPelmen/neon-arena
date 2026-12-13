@@ -43,6 +43,7 @@ function startGame() {
   reloadWrapEl.classList.add('hidden');
   reloadBarEl.style.width = '0%';
   damageVigEl.style.opacity = '0';
+  edgeBlurEl.classList.remove('dash');
   hitmarkerEl.classList.add('hidden');
   bossHudEl.classList.add('hidden');
   updateWeaponSlots();
@@ -85,6 +86,7 @@ function gameOver() {
   finalKills.textContent = kills;
   finalTime.textContent = fmtTime(elapsed);
   gameoverScreen.classList.remove('hidden');
+  edgeBlurEl.classList.remove('dash');
 }
 
 /* --------------------------- ввод --------------------------- */

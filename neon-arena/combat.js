@@ -163,7 +163,7 @@ function damagePlayer(amount, srcX, srcZ) {
 function dashHitEnemies() {
   if (dashT <= 0) return;
   for (const e of enemies) {
-    if (e.halfDone || e.downT > 0) continue; // уже лежат / уже сброшены этим рывком
+    if (e.downT > 0) continue; // уже лежит — повторный сброс возможен со следующего рывка
     const dx = e.mesh.position.x - player.x;
     const dz = e.mesh.position.z - player.z;
     const r = e.radius + CFG.playerRadius + 1.0; // широкий радиус — рывок сбивает группу врагов

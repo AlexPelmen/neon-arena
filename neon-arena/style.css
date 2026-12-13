@@ -39,6 +39,14 @@ html, body {
   -webkit-mask-image: radial-gradient(ellipse at center, transparent 35%, black 90%);
 }
 
+/* рывок: блюр сильнее и захватывает бóльшую часть краёв */
+#edge-blur.dash {
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  mask-image: radial-gradient(ellipse at center, transparent 12%, black 65%);
+  -webkit-mask-image: radial-gradient(ellipse at center, transparent 12%, black 65%);
+}
+
 .hidden { display: none !important; }
 
 /* ================= HUD ================= */

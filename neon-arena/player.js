@@ -163,8 +163,7 @@ function updatePlayer(dt) {
     hp = Math.min(CFG.maxHp, hp + CFG.regenRate * dt);
   }
 
-  // тряска камеры
-  if (dashT > 0) shake = Math.max(shake, CFG.dashShake); // устойчивая тряска во время рывка
+  // тряска камеры (остаётся только отдача оружия)
   shake *= Math.exp(-6 * dt);
   if (shake < 0.001) shake = 0;
 
@@ -173,14 +172,22 @@ function updatePlayer(dt) {
   if (moving && player.onGround) walkT += dt * 12;
   const bobY = Math.sin(walkT * 2) * 0.035 * walkBobAmp;
   const bobRoll = Math.sin(walkT) * 0.03 * walkBobAmp;
-  const dashRoll = 0.12 * Math.sin(Math.PI * Math.max(0, dashT) / CFG.dashTime); // крен при рывке
+  // искажение при рывке: покачивание как при беге, только сильнее (без тряски)
+  const dashP = 1 - Math.max(0, dashT) / CFG.dashTime; // 0 → 1 за время рывка
+  const dashEnv = Math.sin(Math.PI * dashP);           // плавная огибающая: нарастание-спад
+  const dashRoll = dashEnv * 0.30 * Math.sin(dashP * Math.PI * 2);
+  const dashPitch = dashEnv * 0.12 * Math.sin(dashP * Math.PI * 2 + 1.1);
+  const dashBobY = dashEnv * 0.06 * Math.sin(dashP * Math.PI * 4);
+
+  // блюр по краям экрана во время рывка
+  edgeBlurEl.classList.toggle('dash', dashT > 0);
 
   camera.position.set(
     player.x + (Math.random() - 0.5) * shake * 0.3,
-    player.y + CFG.eyeHeight + (Math.random() - 0.5) * shake * 0.3 + bobY,
+    player.y + CFG.eyeHeight + (Math.random() - 0.5) * shake * 0.3 + bobY + dashBobY,
     player.z + (Math.random() - 0.5) * shake * 0.3
   );
-  camera.rotation.set(pitch, yaw, bobRoll + dashRoll);
+  camera.rotation.set(pitch + dashPitch, yaw, bobRoll + dashRoll);
 
   // FOV-кик: рывок — резкий вылет до dashFov, бег — плавный
   const targetFov = dashT > 0 ? CFG.dashFov : (moving ? 85 : 75);
