@@ -22,7 +22,7 @@ function updateWave(dt) {
     if (toSpawn > 0) {
       spawnT -= dt;
       if (spawnT <= 0) {
-        spawnEnemy();
+        if (spawnEnemy() === 'runner') { spawnEnemy('runner'); spawnEnemy('runner'); } // красные втрое
         toSpawn--;
         spawnT = Math.max(0.35, 1.35 - wave * 0.08);
       }

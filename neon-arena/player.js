@@ -4,6 +4,20 @@
 
 let walkBobAmp = 0; // сглаженная амплитуда покачивания камеры
 
+// строгое пересечение круга (существо) с AABB ящика в плоскости XZ
+function circleOverlapsCrate(x, z, r, c) {
+  const cx = clamp(x, c.minX, c.maxX);
+  const cz = clamp(z, c.minZ, c.maxZ);
+  const dx = x - cx, dz = z - cz;
+  return dx * dx + dz * dz < r * r;
+}
+
+// стоит ли существо на каком-нибудь ящике (для проверки опоры)
+function standingOnCrate(x, z, r) {
+  for (const c of crateAABBs) if (circleOverlapsCrate(x, z, r, c)) return true;
+  return false;
+}
+
 function collideCrates() {
   const r = CFG.playerRadius;
   for (const c of crateAABBs) {
@@ -12,7 +26,7 @@ function collideCrates() {
     const dx = player.x - cx;
     const dz = player.z - cz;
     const d2 = dx * dx + dz * dz;
-    if (d2 >= r * r) continue;
+    if (d2 >= r * r || player.y >= c.maxY - 0.1) continue;
     if (d2 > 1e-6) {
       const d = Math.sqrt(d2);
       player.x = cx + (dx / d) * r;
@@ -78,6 +92,7 @@ function updatePlayer(dt) {
     player.onGround = false;
     player.airJumps = 1; // разрешён один прыжок в воздухе
   }
+  const prevY = player.y;
   player.vy -= CFG.gravity * dt;
   player.y += player.vy * dt;
   if (player.y <= 0) {
@@ -85,7 +100,20 @@ function updatePlayer(dt) {
     player.vy = 0;
     player.onGround = true;
     player.airJumps = 0;
+  } else if (player.vy <= 0) {
+    // приземление на крышу ящика: пересекаем верхнюю грань сверху вниз
+    for (const c of crateAABBs) {
+      if (prevY >= c.maxY - 0.001 && player.y <= c.maxY && circleOverlapsCrate(player.x, player.z, CFG.playerRadius, c)) {
+        player.y = c.maxY;
+        player.vy = 0;
+        player.onGround = true;
+        player.airJumps = 0;
+        break;
+      }
+    }
   }
+  // с кра ящика начинаем падать, если опора исчезла
+  if (player.onGround && player.y > 0 && !standingOnCrate(player.x, player.z, CFG.playerRadius)) player.onGround = false;
 
   // стены
   const lim = CFG.arenaHalf - 0.8;

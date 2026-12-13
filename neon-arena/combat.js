@@ -37,25 +37,31 @@ function shoot() {
     raycaster.far = 250;
     const hits = raycaster.intersectObjects(targets, true);
 
-    let hit = null;
+    // пробивающие пули летят сквозь врагов — до w.pierce целей на одной линии
+    const pierced = new Set();
+    let point;
     for (const h of hits) {
       if (h.object.type === 'LineSegments' || h.object.type === 'Line') continue;
-      hit = h;
-      break;
-    }
-
-    let point;
-    if (hit) {
-      point = hit.point;
-      const enemy = hit.object.userData.enemy;
+      const enemy = h.object.userData.enemy;
       if (enemy) {
-        damageEnemy(enemy, w.dmg, point);
-      } else {
-        burst(point, 0x9fd8ff, 4, 5); // искры по препятствию
+        if (pierced.has(enemy)) {
+          if (!w.pierce) { point = h.point; break; }
+          continue; // уже подбит — для пробития летим дальше
+        }
+        pierced.add(enemy);
+        damageEnemy(enemy, w.dmg, h.point);
+        point = h.point;
+        if (w.pierce) {
+          if (pierced.size >= w.pierce) break;
+          continue;
+        }
+        break;
       }
-    } else {
-      point = tmpV3.copy(camera.position).addScaledVector(tmpV1, 150);
+      burst(h.point, 0x9fd8ff, 4, 5); // искры по препятствию
+      point = h.point;
+      break; // препятствие останавливает пулю
     }
+    if (!point) point = tmpV3.copy(camera.position).addScaledVector(tmpV1, 150);
     spawnTracer(tmpV2, point);
   }
 

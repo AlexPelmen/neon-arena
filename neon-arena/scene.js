@@ -96,6 +96,7 @@ function buildArena() {
     crateAABBs.push({
       minX: def.x - def.s / 2, maxX: def.x + def.s / 2,
       minZ: def.z - def.s / 2, maxZ: def.z + def.s / 2,
+      maxY: def.s,
     });
   }
 }

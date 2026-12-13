@@ -2,11 +2,10 @@
 
 /* --------------------------- поведение врагов --------------------------- */
 
-function spawnEnemy() {
-  const type = pickType();
+function spawnEnemy(force) {
+  const type = force || pickType();
   const t = ENEMY_TYPES[type];
 
-  // спавн у края арены, подальше от игрока
   let x = 0, z = 0;
   for (let tries = 0; tries < 12; tries++) {
     const edge = Math.floor(Math.random() * 4);
@@ -38,7 +37,7 @@ function spawnEnemy() {
     walkPhase: Math.random() * Math.PI * 2,
     faceYaw: Math.atan2(player.x - x, player.z - z),
     knockX: 0, knockZ: 0,
-    flinchT: 0,
+    flinchT: 0, vy: 0, onGround: true, jumpCd: 0,
     downT: 0, downDur: 0, halfDone: false, lift: 0,
     baseScale: 1,
     mats: [rig.mat, rig.matDark, rig.matEye],
@@ -55,6 +54,7 @@ function spawnEnemy() {
   enemies.push(enemy);
   enemyMeshes.push(mesh);
   burst(mesh.position, t.color, 10, 6);
+  return type;
 }
 
 // объезд ящиков: подкручиваем направление движения вокруг препятствия
@@ -93,7 +93,7 @@ function collideEnemyCrates(e) {
     const dx = e.mesh.position.x - cx;
     const dz = e.mesh.position.z - cz;
     const d2 = dx * dx + dz * dz;
-    if (d2 >= e.radius * e.radius) continue;
+    if (d2 >= e.radius * e.radius || e.mesh.position.y >= c.maxY - 0.1) continue;
     if (d2 > 1e-6) {
       const d = Math.sqrt(d2);
       e.mesh.position.x = cx + (dx / d) * e.radius;
@@ -157,9 +157,9 @@ function updateEnemies(dt) {
       e.volleyT -= dt;
       if (e.volleyT <= 0 && d < 26) { e.volleyT = 1.6; fireBossVolley(e); }
     }
-    // объезд ящиков (в том числе для рывка босса)
-    const steered = steerAroundCrates(e, dx, dz);
-    dx = steered[0]; dz = steered[1];
+    // объезд ящиков (в том числе для рывка босса); в воздухе летим прямо к игроку
+    const st = e.onGround ? steerAroundCrates(e, dx, dz) : [dx, dz];
+    dx = st[0]; dz = st[1];
     // отбрасывание от попаданий
     e.mesh.position.x += e.knockX * dt;
     e.mesh.position.z += e.knockZ * dt;
@@ -172,7 +172,7 @@ function updateEnemies(dt) {
     e.mesh.position.z += dz * spd * dt;
     e.mesh.position.x = clamp(e.mesh.position.x, -28.5, 28.5);
     e.mesh.position.z = clamp(e.mesh.position.z, -28.5, 28.5);
-    collideEnemyCrates(e);
+    collideEnemyCrates(e); updateEnemyAir(e, dt);
 
     // разворот к игроку
     const wantYaw = Math.atan2(px - e.mesh.position.x, pz - e.mesh.position.z);
@@ -202,7 +202,7 @@ function updateEnemies(dt) {
     e.hitCd -= dt;
     const cdx = e.mesh.position.x - px;
     const cdz = e.mesh.position.z - pz;
-    if (Math.hypot(cdx, cdz) < e.radius + 0.7 && e.hitCd <= 0) {
+    if (Math.hypot(cdx, cdz) < e.radius + 0.7 && Math.abs(e.mesh.position.y - player.y) < 2 && e.hitCd <= 0) {
       e.hitCd = e.isBoss ? 1.0 : 0.85;
       damagePlayer(e.dmg, e.mesh.position.x, e.mesh.position.z);
       if (state !== 'playing') return; // игрок погиб

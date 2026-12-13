@@ -24,7 +24,7 @@ function spawnBoss(level) {
     flinchT: 0,
     baseScale: 1.9,
     mats: [rig.mat, rig.matDark, rig.matEye],
-    hitCd: 0, flashT: 0, spawnT: 0, isBoss: true,
+    hitCd: 0, flashT: 0, spawnT: 0, isBoss: true, vy: 0, onGround: true, jumpCd: 0,
     downT: 0, downDur: 0, halfDone: false, lift: 0,
     volleyT: 2.5, chargeCd: 3, chargeT: 0, dashX: 0, dashZ: 0,
   };
