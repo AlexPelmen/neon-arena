@@ -3,6 +3,7 @@
 /* --------------------------- волны --------------------------- */
 
 function startWave(n) {
+  clearEnemyRemains();
   wave = n;
   waveActive = true;
   toSpawn = Math.min(6 + n * 3, 34);

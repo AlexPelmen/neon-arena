@@ -99,6 +99,7 @@ const Snd = {
   weaponSwitch() { this.tone('square', 340, 520, 0.06, 0.06); this.tone('square', 520, 340, 0.06, 0.05, 0.06); },
   bossAlarm()    { this.tone('sawtooth', 110, 220, 0.4, 0.14); this.tone('sawtooth', 165, 330, 0.4, 0.10, 0.15); this.noise(0.5, 0.06, 400, 900, 'bandpass'); },
   bossCharge()   { this.tone('sawtooth', 90, 320, 0.3, 0.12); },
+  chaserShot()  { this.tone('triangle', 760, 230, 0.11, 0.08); },
   bossShot()     { this.tone('square', 500, 140, 0.12, 0.10); this.noise(0.1, 0.06, 3000, 600, 'bandpass'); },
   bossDie()      { this.tone('sawtooth', 220, 30, 0.7, 0.2); this.noise(0.6, 0.16, 2000, 80, 'lowpass'); this.tone('sine', 60, 25, 0.8, 0.15, 0.1); },
 };

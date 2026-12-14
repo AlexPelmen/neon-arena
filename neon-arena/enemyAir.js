@@ -1,15 +1,13 @@
 'use strict';
 
-/* ------- прыжки врагов на ящики, где стоит игрок ------- */
+/* ------- прыжки врагов на ящики ------- */
 
-// Попытка прыгнуть на тот ящик, где стоит игрок: видит — пытается запрыгнуть
-function tryJumpToPlayerCrate(e) {
+function tryJumpToTargetCrate(e, target) {
   if (e.isBoss || !e.onGround || e.jumpCd > 0) return;
-  if (!player.onGround || player.y < 0.5) return;
+  if (target.y < 0.5) return;
   const ex = e.mesh.position.x, ez = e.mesh.position.z;
   for (const c of crateAABBs) {
-    // ящик, на котором стоит игрок
-    if (player.y < c.maxY - 0.3 || !circleOverlapsCrate(player.x, player.z, CFG.playerRadius, c)) continue;
+    if (target.y < c.maxY - 0.3 || !circleOverlapsCrate(target.x, target.z, CFG.playerRadius, c)) continue;
     // враг уже стоит на этом ящике — не прыгаем на месте
     if (e.mesh.position.y >= c.maxY - 0.3 && circleOverlapsCrate(ex, ez, e.radius, c)) continue;
     // ближайшая точка AABB к врагу — если рядом, прыгаем
@@ -27,11 +25,11 @@ function tryJumpToPlayerCrate(e) {
 }
 
 // физика врага в воздухе: гравитация, приземление на землю/ящики, проверка опоры
-function updateEnemyAir(e, dt) {
+function updateEnemyAir(e, dt, target) {
   if (e.jumpCd > 0) e.jumpCd -= dt;
   const ex = e.mesh.position.x, ez = e.mesh.position.z;
   if (e.onGround && e.mesh.position.y > 0 && !standingOnCrate(ex, ez, e.radius)) e.onGround = false;
-  tryJumpToPlayerCrate(e);
+  if (target !== player || player.onGround) tryJumpToTargetCrate(e, target);
   if (e.onGround) return;
   const prevY = e.mesh.position.y;
   e.vy -= CFG.gravity * dt;

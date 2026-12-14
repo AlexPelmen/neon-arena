@@ -47,17 +47,20 @@ function buildCreature(type, color) {
   torso.scale.set(def.torso[0], def.torso[1], def.torso[2]);
   torso.position.y = torsoCY;
   bodyRoot.add(torso);
+  const torsoParts = [torso];
 
   const head = new THREE.Mesh(CREATURE_GEO.ball, mat);
   head.scale.setScalar(def.headR);
   head.position.y = headY;
   bodyRoot.add(head);
+  const headParts = [head];
 
   for (const side of [-1, 1]) {
     const eye = new THREE.Mesh(CREATURE_GEO.ball, matEye);
     eye.scale.setScalar(def.headR * 0.22);
     eye.position.set(side * def.headR * 0.45, headY + def.headR * 0.12, def.headR * 0.8);
     bodyRoot.add(eye);
+    headParts.push(eye);
   }
 
   for (let i = 0; i < def.spikes; i++) {
@@ -68,6 +71,7 @@ function buildCreature(type, color) {
     spike.rotation.x = -0.35;
     spike.scale.set(0.24, 0.55, 0.24);
     bodyRoot.add(spike);
+    torsoParts.push(spike);
   }
 
   const arms = [];
@@ -132,6 +136,24 @@ function buildCreature(type, color) {
     legs.push({ hip, knee });
   }
 
-  return { group, bodyRoot, mat, matDark, matEye, arms, legs };
+  const parts = [torsoParts, headParts, ...arms.map(a => [a.shoulder]), ...legs.map(l => [l.hip])];
+  return { group, bodyRoot, mat, matDark, matEye, arms, legs, parts };
+}
+
+function animateEnemyWalk(e, dt, speed) {
+  const walkFreq = clamp(e.speed, 4, 10);
+  e.walkPhase += dt * walkFreq * Math.min(2, speed / e.speed);
+  const s = speed > 0 ? Math.sin(e.walkPhase) : 0;
+  const amp = e.def.strideAmp;
+  const rig = e.rig;
+  rig.legs[0].hip.rotation.x = -s * amp;
+  rig.legs[1].hip.rotation.x = s * amp;
+  rig.legs[0].knee.rotation.x = Math.max(0, s) * 0.85;
+  rig.legs[1].knee.rotation.x = Math.max(0, -s) * 0.85;
+  rig.arms[0].shoulder.rotation.x = s * amp * 0.95;
+  rig.arms[1].shoulder.rotation.x = -s * amp * 0.95;
+  rig.bodyRoot.position.y = speed > 0 ? Math.abs(Math.cos(e.walkPhase)) * e.def.bob : 0;
+  rig.bodyRoot.rotation.x = e.def.lean - Math.max(0, e.flinchT / 0.2) * 0.5;
+  rig.bodyRoot.rotation.z = s * 0.14;
 }
 

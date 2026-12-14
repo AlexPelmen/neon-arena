@@ -44,6 +44,7 @@ function shoot() {
       if (h.object.type === 'LineSegments' || h.object.type === 'Line') continue;
       const enemy = h.object.userData.enemy;
       if (enemy) {
+        if (enemy.hp <= 0) continue;
         if (pierced.has(enemy)) {
           if (!w.pierce) { point = h.point; break; }
           continue; // уже подбит — для пробития летим дальше
@@ -96,19 +97,8 @@ function killEnemy(enemy) {
   enemies.splice(idx, 1);
   const mi = enemyMeshes.indexOf(enemy.mesh);
   if (mi !== -1) enemyMeshes.splice(mi, 1);
-  const fdx = enemy.mesh.position.x - player.x;
-  const fdz = enemy.mesh.position.z - player.z;
-  const fd = Math.hypot(fdx, fdz) || 1;
-  const axis = new THREE.Vector3(fdz / fd, 0, -fdx / fd);
-  for (const m of enemy.mats) m.transparent = true;
-  dying.push({ mesh: enemy.mesh, mats: enemy.mats, t: 0, dur: enemy.isBoss ? 1.6 : 0.9, axis });
+  leaveEnemyRemains(enemy);
   kills++;
-
-  combo++;
-  comboT = CFG.comboWindow;
-  const mult = Math.min(combo, CFG.maxCombo);
-  const pts = enemy.score * mult;
-  score += pts;
 
   if (enemy.isBoss) {
     burst(enemy.mesh.position, 0xffffff, 40, 16);
@@ -124,10 +114,16 @@ function killEnemy(enemy) {
     Snd.kill();
   }
 
-  const sp = worldToScreen(enemy.mesh.position);
-  spawnPopup('+' + pts, sp.x, sp.y, mult >= 4 ? '#ff2d95' : '#00e5ff');
-
-  if (enemy.isBoss || Math.random() < CFG.orbChance) spawnOrb(enemy.mesh.position);
+  if (!enemy.revived) {
+    combo++;
+    comboT = CFG.comboWindow;
+    const mult = Math.min(combo, CFG.maxCombo);
+    const pts = enemy.score * mult;
+    score += pts;
+    const sp = worldToScreen(enemy.mesh.position);
+    spawnPopup('+' + pts, sp.x, sp.y, mult >= 4 ? '#ff2d95' : '#00e5ff');
+    if (enemy.isBoss || Math.random() < CFG.orbChance) spawnOrb(enemy.mesh.position);
+  }
 }
 
 function damagePlayer(amount, srcX, srcZ) {

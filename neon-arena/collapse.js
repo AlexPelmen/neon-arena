@@ -5,6 +5,7 @@
 const FALL_DUR = 0.5, RISE_DUR = 0.5;
 
 function startCollapse(e) {
+  cancelTankRevival(e);
   e.halfDone = true;
   e.downT = 0.0001;
   e.downDur = 3 + Math.random() * 2;

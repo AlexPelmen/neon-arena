@@ -58,7 +58,7 @@ function spawnEnemy(force) {
 }
 
 // объезд ящиков: подкручиваем направление движения вокруг препятствия
-function steerAroundCrates(e, dx, dz) {
+function steerAroundCrates(e, dx, dz, target) {
   const ex = e.mesh.position.x, ez = e.mesh.position.z;
   const look = e.radius + 1.6;
   let sx = 0, sz = 0;
@@ -72,9 +72,9 @@ function steerAroundCrates(e, dx, dz) {
     const nx = ox / od, nz = oz / od;
     const ahead = nx * dx + nz * dz;
     if (ahead <= 0.2) continue; // препятствие не впереди — не мешаем
-    // касательная к препятствию; сторону выбираем в сторону игрока
+    // касательная к препятствию в сторону цели
     let tx = -nz, tz = nx;
-    if (tx * (player.x - ex) + tz * (player.z - ez) < 0) { tx = -tx; tz = -tz; }
+    if (tx * (target.x - ex) + tz * (target.z - ez) < 0) { tx = -tx; tz = -tz; }
     const w = (1 - od / look) * ahead; // сильнее — ближе и «прямиком»
     sx += tx * w; sz += tz * w;
   }
@@ -113,6 +113,13 @@ function collideEnemyCrates(e) {
   }
 }
 
+function resetEnemyGlow(e) {
+  e.mat.emissive.setHex(e.color);
+  e.mat.emissiveIntensity = e.isBoss ? 0.6 : 0.55;
+  e.matDark.emissive.setHex(e.color);
+  e.matDark.emissiveIntensity = 0.25;
+}
+
 function updateEnemies(dt) {
   const px = player.x, pz = player.z;
 
@@ -128,24 +135,23 @@ function updateEnemies(dt) {
     // вспышка при попадании
     if (e.flashT > 0) {
       e.flashT -= dt;
-      if (e.flashT <= 0) {
-        e.mat.emissive.setHex(e.color);
-        e.mat.emissiveIntensity = e.isBoss ? 0.6 : 0.55;
-        e.matDark.emissive.setHex(e.color);
-        e.matDark.emissiveIntensity = 0.25;
-      }
+      if (e.flashT <= 0) resetEnemyGlow(e);
     }
     if (e.flinchT > 0) e.flinchT -= dt;
 
     // при половинном HP: падение и конвульсии — движение приостановлено
     if (e.downT > 0) { updateCollapse(e, dt); continue; }
 
-    // движение к игроку, вокруг ящиков — объезд
-    let dx = px - e.mesh.position.x;
-    let dz = pz - e.mesh.position.z;
+    const corpse = e.type === 'tank' ? nearestRevivalTarget(e) : null;
+    const target = corpse ? corpse.position : player;
+    let dx = target.x - e.mesh.position.x;
+    let dz = target.z - e.mesh.position.z;
     const d = Math.hypot(dx, dz);
     if (d > 0.001) { dx /= d; dz /= d; }
-    let spd = e.speed;
+    const reviving = corpse && updateTankRevival(e, corpse, d, dt);
+    const shooting = e.type === 'chaser' && updateChaserAttack(e, dt);
+    let spd = reviving || shooting ? 0 : e.speed;
+    if (corpse && !reviving) spd *= 1.35;
     if (e.isBoss) {
       e.chargeCd -= dt;
       if (e.chargeCd <= 0 && d < 14) {
@@ -157,8 +163,8 @@ function updateEnemies(dt) {
       e.volleyT -= dt;
       if (e.volleyT <= 0 && d < 26) { e.volleyT = 1.6; fireBossVolley(e); }
     }
-    // объезд ящиков (в том числе для рывка босса); в воздухе летим прямо к игроку
-    const st = e.onGround ? steerAroundCrates(e, dx, dz) : [dx, dz];
+    // В воздухе враг движется прямо к цели.
+    const st = e.onGround ? steerAroundCrates(e, dx, dz, target) : [dx, dz];
     dx = st[0]; dz = st[1];
     // отбрасывание от попаданий
     e.mesh.position.x += e.knockX * dt;
@@ -172,33 +178,21 @@ function updateEnemies(dt) {
     e.mesh.position.z += dz * spd * dt;
     e.mesh.position.x = clamp(e.mesh.position.x, -28.5, 28.5);
     e.mesh.position.z = clamp(e.mesh.position.z, -28.5, 28.5);
-    collideEnemyCrates(e); updateEnemyAir(e, dt);
+    collideEnemyCrates(e); updateEnemyAir(e, dt, target);
 
-    // разворот к игроку
-    const wantYaw = Math.atan2(px - e.mesh.position.x, pz - e.mesh.position.z);
+    const wantYaw = Math.atan2(target.x - e.mesh.position.x, target.z - e.mesh.position.z);
     let dyaw = wantYaw - e.faceYaw;
     while (dyaw > Math.PI) dyaw -= Math.PI * 2;
     while (dyaw < -Math.PI) dyaw += Math.PI * 2;
     e.faceYaw += dyaw * Math.min(1, dt * 10);
     e.mesh.rotation.y = e.faceYaw;
 
-    // анимация ходьбы: широкий замах и раскачивание в стороны
-    const walkFreq = clamp(e.speed, 4, 10);
-    e.walkPhase += dt * walkFreq * Math.min(2, spd / e.speed);
-    const s = Math.sin(e.walkPhase);
-    const amp = e.def.strideAmp;
-    const rig = e.rig;
-    rig.legs[0].hip.rotation.x = -s * amp;
-    rig.legs[1].hip.rotation.x = s * amp;
-    rig.legs[0].knee.rotation.x = Math.max(0, s) * 0.85;
-    rig.legs[1].knee.rotation.x = Math.max(0, -s) * 0.85;
-    rig.arms[0].shoulder.rotation.x = s * amp * 0.95;
-    rig.arms[1].shoulder.rotation.x = -s * amp * 0.95;
-    rig.bodyRoot.position.y = Math.abs(Math.cos(e.walkPhase)) * e.def.bob;
-    rig.bodyRoot.rotation.x = e.def.lean - Math.max(0, e.flinchT / 0.2) * 0.5;
-    rig.bodyRoot.rotation.z = s * 0.14;
+    animateEnemyWalk(e, dt, spd);
+    if (reviving) animateTankRevival(e);
+    if (shooting) animateChaserShot(e);
 
     // контактный урон
+    if (reviving || e.type === 'chaser') continue;
     e.hitCd -= dt;
     const cdx = e.mesh.position.x - px;
     const cdz = e.mesh.position.z - pz;
@@ -227,23 +221,6 @@ function updateEnemies(dt) {
         b.mesh.position.x -= nx * push;
         b.mesh.position.z -= nz * push;
       }
-    }
-  }
-}
-
-function updateDying(dt) {
-  for (let i = dying.length - 1; i >= 0; i--) {
-    const c = dying[i];
-    c.t += dt;
-    const k = Math.min(1, c.t / c.dur);
-    c.mesh.rotateOnWorldAxis(c.axis, dt * (Math.PI / c.dur) * 1.4);
-    c.mesh.position.y = -k * 0.5;
-    const op = 1 - k * k;
-    for (const m of c.mats) m.opacity = op;
-    if (k >= 1) {
-      scene.remove(c.mesh);
-      for (const m of c.mats) m.dispose();
-      dying.splice(i, 1);
     }
   }
 }

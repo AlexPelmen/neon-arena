@@ -3,7 +3,10 @@
 /* --------------------------- босс и снаряды --------------------------- */
 
 const PROJ_GEO = new THREE.IcosahedronGeometry(0.28, 1);
-const PROJ_MAT = new THREE.MeshBasicMaterial({ color: 0xff1744 });
+const BOSS_PROJECTILE = {
+  color: BOSS.color, material: new THREE.MeshBasicMaterial({ color: 0xff1744 }),
+  scale: 1, speed: 13, stopsAtCover: false,
+};
 
 function spawnBoss(level) {
   const hp = BOSS.hp * (1 + (level - 1) * 0.5);
@@ -49,24 +52,29 @@ function fireBossVolley(e) {
   }
 }
 
-function spawnProjectile(pos, dir, dmg) {
-  const mesh = new THREE.Mesh(PROJ_GEO, PROJ_MAT);
+function spawnProjectile(pos, dir, dmg, style = BOSS_PROJECTILE) {
+  const mesh = new THREE.Mesh(PROJ_GEO, style.material);
   mesh.position.copy(pos);
   mesh.position.y = Math.max(pos.y, 0.8);
+  mesh.scale.setScalar(style.scale);
   scene.add(mesh);
-  projectiles.push({ mesh, vel: dir.clone().multiplyScalar(13), dmg, life: 4 });
+  projectiles.push({ mesh, vel: dir.clone().multiplyScalar(style.speed), dmg, life: 4, style });
 }
 
 function updateProjectiles(dt) {
   const px = player.x, py = player.y + 1.1, pz = player.z;
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i];
+    const impact = p.style.stopsAtCover ? chaserProjectileImpact(p, dt) : null;
     p.life -= dt;
-    p.mesh.position.addScaledVector(p.vel, dt);
+    if (impact) p.mesh.position.copy(impact.point);
+    else p.mesh.position.addScaledVector(p.vel, dt);
     p.mesh.rotation.x += dt * 9; p.mesh.rotation.y += dt * 7;
-    let remove = false;
     const dx = p.mesh.position.x - px, dy = p.mesh.position.y - py, dz = p.mesh.position.z - pz;
-    if (dx * dx + dy * dy + dz * dz < 0.81) { damagePlayer(p.dmg, p.mesh.position.x, p.mesh.position.z); burst(p.mesh.position, BOSS.color, 8, 7); remove = true; }
+    const hitPlayer = p.style.stopsAtCover ? impact?.player : dx * dx + dy * dy + dz * dz < 0.81;
+    if (hitPlayer) damagePlayer(p.dmg, p.mesh.position.x, p.mesh.position.z);
+    let remove = hitPlayer || impact;
+    if (remove) burst(p.mesh.position, p.style.color, 8, 7);
     if (p.life <= 0 || Math.abs(p.mesh.position.x) > 30 || Math.abs(p.mesh.position.z) > 30 || p.mesh.position.y < 0.15) remove = true;
     if (remove) { scene.remove(p.mesh); projectiles.splice(i, 1); }
   }

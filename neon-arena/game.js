@@ -13,8 +13,6 @@ function startGame() {
   for (const e of enemies) { scene.remove(e.mesh); for (const m of e.mats) m.dispose(); }
   enemies.length = 0;
   enemyMeshes.length = 0;
-  for (const c of dying) { scene.remove(c.mesh); for (const m of c.mats) m.dispose(); }
-  dying.length = 0;
   for (const o of orbs) scene.remove(o.mesh);
   orbs.length = 0;
   for (const p of particles) { p.active = false; p.mesh.visible = false; }
@@ -201,7 +199,7 @@ function frame(now) {
     updateWeapon(dt);
     updateEnemies(dt);
     dashHitEnemies();
-    updateDying(dt);
+    updateEnemyRemains(dt);
     updateProjectiles(dt);
     updateWave(dt);
     updateOrbs(dt);

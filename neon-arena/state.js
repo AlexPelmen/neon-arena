@@ -38,7 +38,6 @@ const orbs = [];
 const particles = [];
 const tracers = [];
 const projectiles = [];
-const dying = [];
 let bossRef = null;
 
 // ввод
