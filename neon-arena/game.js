@@ -13,7 +13,7 @@ let mode = 'escape';
 function startGame() {
   const retry = state === 'gameover' && factory && hp <= 0;
   clearCombat();
-
+  resetRifleBoost(retry);
   score = 0; kills = 0; wave = 0; elapsed = 0;
   hp = CFG.maxHp;
   for (let i = 0; i < mags.length; i++) mags[i] = WEAPONS[i].mag;
@@ -59,6 +59,7 @@ function pauseGame() {
   keys.KeyE = false;
   if (factory) factory.floor.turn = 0;
   RobotAudio.stop();
+  RoomAudio.stop();
   firing = false;
   Music.pause();
   pauseHint.textContent = 'Esc — снова пауза';
@@ -77,6 +78,7 @@ function gameOver(won = false) {
   showResult(won);
   state = 'gameover';
   RobotAudio.stop();
+  RoomAudio.stop();
   firing = false;
   Music.stop();
   if (document.pointerLockElement) document.exitPointerLock();
@@ -201,6 +203,7 @@ function frame(now) {
     } else {
       updateCombat(dt, clockStep);
     }
+    if (state === 'playing') RoomAudio.update();
     updateHud(dt);
   } else if (state === 'menu') {
     menuAngle += dt * 0.12;

@@ -2,7 +2,7 @@
 
 /* --------------------------- поведение врагов --------------------------- */
 
-function spawnEnemy(force) {
+function spawnEnemy(force, arenaWave) {
   const type = force || pickType();
   const t = ENEMY_TYPES[type];
 
@@ -20,21 +20,23 @@ function spawnEnemy(force) {
     if (dx * dx + dz * dz > 14 * 14) break;
   }
 
-  const rig = buildCreature(type, t.color);
+  const color = factory?.floor.number === 9 && type === 'chaser' ? 0xffc42e : t.color;
+  const rig = buildCreature(type, color);
   const mesh = rig.group;
-  const difficulty = wave + (factory?.index || 0);
+  const floorBonus = arenaWave === undefined ? (factory?.index ?? 0) : 0;
+  const difficulty = arenaWave ?? (wave + floorBonus);
   const enemy = {
     mesh,
     mat: rig.mat,
     matDark: rig.matDark,
     rig,
     def: CREATURE_DEFS[type],
-    type, color: t.color,
+    type, color,
     hp: t.hp * (1 + difficulty * 0.05),
     maxHp: t.hp * (1 + difficulty * 0.05),
     speed: t.speed * Math.min(1 + difficulty * 0.04, 1.5),
     radius: t.radius,
-    dmg: t.dmg * (1 + (factory?.index || 0) * .025),
+    dmg: t.dmg * (1 + floorBonus * .025),
     score: t.score,
     walkPhase: Math.random() * Math.PI * 2,
     faceYaw: Math.atan2(player.x - x, player.z - z),
@@ -55,7 +57,7 @@ function spawnEnemy(force) {
   scene.add(mesh);
   enemies.push(enemy);
   enemyMeshes.push(mesh);
-  burst(mesh.position, t.color, 10, 6);
+  burst(mesh.position, color, 10, 6);
   return type;
 }
 
@@ -142,6 +144,11 @@ function updateEnemies(dt) {
     // при половинном HP: падение и конвульсии — движение приостановлено
     if (e.downT > 0) { updateCollapse(e, dt); continue; }
 
+    if (e.rest) {
+      updateRestRobot(e, dt);
+      continue;
+    }
+
     const corpse = e.type === 'tank' ? nearestRevivalTarget(e) : null;
     const target = corpse ? corpse.position : player;
     let dx = target.x - e.mesh.position.x;
@@ -209,6 +216,7 @@ function updateEnemies(dt) {
     const a = enemies[i];
     for (let j = i + 1; j < enemies.length; j++) {
       const b = enemies[j];
+      if (a.rest?.seatedFrom || b.rest?.seatedFrom) continue;
       const dx = a.mesh.position.x - b.mesh.position.x;
       const dz = a.mesh.position.z - b.mesh.position.z;
       const minD = a.radius + b.radius + 0.1;
@@ -226,6 +234,7 @@ function updateEnemies(dt) {
   }
   if (factory) {
     for (const e of enemies) {
+      if (e.rest?.seatedFrom) continue;
       collideEnemyCrates(e);
       e.mesh.position.z = clamp(e.mesh.position.z, -29.7 + e.radius, 29.7 - e.radius);
     }
