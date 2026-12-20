@@ -62,6 +62,10 @@ function nearPortal(door) {
   return Math.hypot(player.x - door.x, player.z - door.z) <= 3.35 && player.y < 1.5;
 }
 
+function nearFinalExit(f = factory?.floor) {
+  return f?.number === 1 && ['search', 'defence', 'ready'].includes(f.phase) && nearPortal(f.exit);
+}
+
 function usePortal() {
   if (!factory || state !== 'playing') return;
   const f = factory.floor;
@@ -96,7 +100,7 @@ function finishDefence(f) {
   f.time = 0;
   if (f.number === 1) Snd.waveClear();
   else Snd.liftArrival();
-  showBanner(f.number === 1 ? 'ВЫХОД РАЗБЛОКИРОВАН' : 'ЛИФТ ПРИБЫЛ');
+  showBanner(f.number === 1 ? 'ВСЕ ВОЛНЫ ЗАЧИЩЕНЫ' : 'ЛИФТ ПРИБЫЛ');
 }
 
 function factoryLocked() {
@@ -139,7 +143,9 @@ function tickTransit(f, dt) {
   }
   if (rewardDialog.open) { f.time = Math.min(f.time, 1.65); return; }
   if (!f.saved) {
-    if (enabled('reset_ammo_on_room')) reserves.fill(0);
+    if (enabled('reset_ammo_on_room')) reserves.forEach((amount, index) => {
+      if (amount !== Infinity) reserves[index] = 0;
+    });
     recordFloor();
     f.saved = true;
   }
@@ -167,22 +173,25 @@ function updateEscape(dt) {
   } else if (f.phase === 'search' && f.number === 1 && !rewardDialog.open && nearPortal(f.exit)) {
     startDefence(f);
   } else if (f.phase === 'defence' && f.number > 1) tickDefence(f, dt);
-  else if (f.phase === 'ready') {
-    if (f.number > 1) {
-      f.exit.setOpen(f.exit.open + dt * 2);
-      if (!rewardDialog.open && f.exit.open === 1 && player.z < f.exit.z - .8) enterLift(f);
-    } else {
-      f.turn = keys.KeyE && nearPortal(f.exit) && timeSinceDamage > 0 ? f.turn + dt : 0;
-      f.exit.wheel.rotation.z = -f.turn * Math.PI * .6;
-      if (f.turn >= 10 - 1e-7) {
-        clearCombat();
-        clearHazards(f);
-        f.phase = 'unseal';
-        f.time = 0;
-        camera.position.set(0, CFG.eyeHeight, f.exit.z + 3);
-        camera.rotation.set(0, 0, 0);
-        Snd.waveClear();
-      }
+  else if (f.phase === 'ready' && f.number > 1) {
+    f.exit.setOpen(f.exit.open + dt * 2);
+    if (!rewardDialog.open && f.exit.open === 1 && player.z < f.exit.z - .8) enterLift(f);
+  }
+  if (f.number === 1 && (f.phase === 'defence' || f.phase === 'ready')) {
+    f.turn = keys.KeyE && !rewardDialog.open && !finisher && !throwBack && nearFinalExit(f) && timeSinceDamage > 0
+      ? f.turn + dt : 0;
+    f.exit.wheel.rotation.z = -f.turn * Math.PI * .6;
+    if (f.turn >= 10 - 1e-7) {
+      waveActive = false;
+      toSpawn = 0;
+      f.trial = null;
+      clearCombat();
+      clearHazards(f);
+      f.phase = 'unseal';
+      f.time = 0;
+      camera.position.set(0, CFG.eyeHeight, f.exit.z + 3);
+      camera.rotation.set(0, 0, 0);
+      Snd.waveClear();
     }
   }
   if (f.phase === 'defence' || f.phase === 'ready') {
