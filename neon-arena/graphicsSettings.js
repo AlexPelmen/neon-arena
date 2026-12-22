@@ -5,22 +5,28 @@ const GraphicsSettings = (() => {
   panel.id = 'pause-graphics';
   panel.innerHTML = `
     <summary>Настройки графики</summary>
-    <label>Spatial Ghosting <input type="checkbox" name="spatial-ghosting" checked></label>
     <label>Film Grain <input type="checkbox" name="film-grain" checked></label>
+    <label>RGB Split <input type="checkbox" name="rgb-split" checked></label>
   `;
   document.getElementById('resume-btn').before(panel);
 
-  const [ghost, grain] = panel.querySelectorAll('input');
+  const [grain, split] = panel.querySelectorAll('input');
   let effects;
-  for (const input of [ghost, grain]) {
+  for (const input of [grain, split]) {
     const key = 'neon-arena.graphics.' + input.name;
     try {
       const saved = localStorage.getItem(key);
-      if (saved === 'true' || saved === 'false') input.checked = saved === 'true';
+      if (input.type === 'checkbox') {
+        if (saved === 'true' || saved === 'false') input.checked = saved === 'true';
+      } else if (saved !== null && saved !== '') {
+        input.value = saved;
+      }
     } catch { /* Хранилище недоступно. */ }
     input.addEventListener('change', () => {
-      try { localStorage.setItem(key, String(input.checked)); } catch { /* Хранилище недоступно. */ }
-      if (!ghost.checked) effects?.releaseGhost();
+      try {
+        localStorage.setItem(key, input.type === 'checkbox' ? String(input.checked) : input.value);
+      } catch { /* Хранилище недоступно. */ }
+      if (!split.checked) effects?.releaseFrame();
     });
   }
 
@@ -31,13 +37,15 @@ const GraphicsSettings = (() => {
       if (!effects) {
         effects = createScreenEffects(renderer);
         // Первый кадр меню: прогреваем оба материала и затем восстанавливаем обычную сцену.
-        effects.draw(now, true, true);
+        effects.draw(now, true, false);
         effects.draw(now, false, true);
-        if (!ghost.checked) effects.releaseGhost();
+        if (!split.checked) effects.releaseFrame();
         renderer.render(scene, camera);
         calls = renderer.info.render.calls;
       }
-      if (ghost.checked || grain.checked) calls += effects.draw(now, ghost.checked, grain.checked);
+      if (grain.checked || split.checked) {
+        calls += effects.draw(now, grain.checked, split.checked);
+      }
       return calls;
     },
   };
@@ -78,20 +86,30 @@ function createScreenEffects(renderer) {
     }
   `, true);
 
-  // Две смещённые копии изображения образуют короткий полупрозрачный шлейф.
-  const ghostPass = material({
-    source: { value: null }, texel: { value: new THREE.Vector2() },
+  // RGB Split копирует текущий кадр и делит каналы по радиусу от центра экрана.
+  const splitPass = material({
+    source: { value: null },
+    resolution: { value: new THREE.Vector2(1, 1) },
+    intensity: { value: 6.5 },
     grain: { value: false }, seed: { value: 0 },
   }, `
     uniform sampler2D source;
-    uniform vec2 texel;
+    uniform vec2 resolution;
+    uniform float intensity;
     uniform bool grain;
     varying vec2 vUv;
     ${noise}
     void main() {
-      vec3 color = texture2D(source, vUv).rgb * 0.76;
-      color += texture2D(source, vUv - texel * vec2(5.0, -2.0)).rgb * 0.17;
-      color += texture2D(source, vUv - texel * vec2(12.0, -5.0)).rgb * 0.07;
+      vec3 color = texture2D(source, vUv).rgb;
+      // Каналы расходятся от центра: в центре эффект отсутствует, к краям усиливается.
+      vec2 direction = vUv - vec2(0.5);
+      float dist = clamp(length(direction) * 1.41421356, 0.0, 1.0);
+      vec2 offset = normalize(direction + vec2(0.000001)) * intensity * dist * dist / resolution;
+      color = vec3(
+        texture2D(source, clamp(vUv + offset, 0.0, 1.0)).r,
+        color.g,
+        texture2D(source, clamp(vUv - offset, 0.0, 1.0)).b
+      );
       if (grain) color += grainNoise() * 0.055;
       gl_FragColor = vec4(color, 1.0);
     }
@@ -101,24 +119,24 @@ function createScreenEffects(renderer) {
   quad.frustumCulled = false;
   postScene.add(quad);
 
-  function releaseGhost() {
+  function releaseFrame() {
     if (frameTexture) frameTexture.dispose();
     frameTexture = null;
-    ghostPass.uniforms.source.value = null;
+    splitPass.uniforms.source.value = null;
   }
 
   function copyFrame() {
     renderer.getDrawingBufferSize(size);
     const width = Math.max(1, size.x), height = Math.max(1, size.y);
     if (!frameTexture || frameTexture.image.width !== width || frameTexture.image.height !== height) {
-      releaseGhost();
+      releaseFrame();
       // Основной WebGL framebuffer создан без alpha.
       frameTexture = new THREE.DataTexture(null, width, height, THREE.RGBFormat);
       frameTexture.minFilter = frameTexture.magFilter = THREE.LinearFilter;
       frameTexture.needsUpdate = true;
       renderer.initTexture(frameTexture);
-      ghostPass.uniforms.source.value = frameTexture;
-      ghostPass.uniforms.texel.value.set(1 / width, 1 / height);
+      splitPass.uniforms.source.value = frameTexture;
+      splitPass.uniforms.resolution.value.set(width, height);
     }
     // В r128 copyFramebufferToTexture заново выделяет текстуру каждый кадр.
     // Копируем в уже выделенный GPU-буфер и сохраняем обычный MSAA-рендер сцены.
@@ -130,12 +148,12 @@ function createScreenEffects(renderer) {
   }
 
   return {
-    releaseGhost,
-    draw(now, ghost, grain) {
-      const pass = ghost ? ghostPass : grainPass;
-      if (ghost) {
+    releaseFrame,
+    draw(now, grain, split = false) {
+      const pass = split ? splitPass : grainPass;
+      if (split) {
         copyFrame();
-        ghostPass.uniforms.grain.value = grain;
+        splitPass.uniforms.grain.value = grain;
       }
       pass.uniforms.seed.value = Math.floor(now * 0.024) % 4096;
       quad.material = pass;
