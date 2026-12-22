@@ -45,14 +45,7 @@ function restFurniture(kit, index, x, z, w, d, seats) {
     return 7;
   }
   const facing = z < 0 ? 1 : -1;
-  box(pink, x, .7, z, w, 1.4, d);
-  smoothBall(cream, x, 1.4, z, w * .85, 1.05, d * .85);
-  smoothBall(pink, x, 2.15, z - facing * 1.8, w, 4.2, 1.8);
-  for (const side of [-1, 1]) {
-    smoothBall(pink, x + side * 2.52, 1.6, z, 1.28, 1.55, d);
-    smoothBall(cream, x + side, 4.45, z - facing * 1.78, .8, 2.22, .78);
-    smoothBall(pink, x + side, 4.45, z - facing * 1.6, .53, 1.93, .6);
-  }
+  makeRestSofa(kit, x, z, w, d, facing);
   bear(x, 1.85, z, .57, facing);
   for (const side of [-1, 1]) {
     const sx = x + side * w * .26;

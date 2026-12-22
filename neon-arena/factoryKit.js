@@ -132,6 +132,7 @@ function factoryKit() {
       part(root, shape, color, x, y, z, w, h, d, glow, rx, ry, rz)]));
   soft.smoothBall = (color, x, y, z, w, h, d) => part(root, 'ball', color, x, y, z, w, h, d, softSmooth);
   soft.plushBall = (color, x, y, z, w, h, d) => part(root, 'ball', color, x, y, z, w, h, d, plushSmooth);
+  soft.smoothMaterial = softSmooth;
   return {
     root, collider, sign, finish, dispose, movingGroup, soft, ...groupParts(root),
     smoothBall: (color, x, y, z, w, h, d) => part(root, 'ball', color, x, y, z, w, h, d, smooth),
