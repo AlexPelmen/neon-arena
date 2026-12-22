@@ -4,9 +4,9 @@ function restFurniture(kit, index, x, z, w, d, seats) {
   const { box, ball, smoothBall, tube } = kit.soft;
   const { sign } = kit;
   const pink = 0xff70ba, cream = 0xffd0db, ink = 0x401633;
-  function bear(cx, y, cz, s) {
+  function bear(cx, y, cz, s, dir = 1) {
     function plush(tint, u, v, t, r) {
-      smoothBall(tint, cx + u * s, y + v * s, cz + t * s, r * s, r * s, r * s);
+      smoothBall(tint, cx + u * s, y + v * s, cz + dir * t * s, r * s, r * s, r * s);
     }
     plush(pink, 0, 1, 0, 2);
     plush(cream, 0, 1, .6, 1.07);
@@ -53,7 +53,7 @@ function restFurniture(kit, index, x, z, w, d, seats) {
     smoothBall(cream, x + side, 4.45, z - facing * 1.78, .8, 2.22, .78);
     smoothBall(pink, x + side, 4.45, z - facing * 1.6, .53, 1.93, .6);
   }
-  bear(x, 1.85, z, .57);
+  bear(x, 1.85, z, .57, facing);
   for (const side of [-1, 1]) {
     const sx = x + side * w * .26;
     seats.push({
