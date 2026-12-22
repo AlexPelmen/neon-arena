@@ -7,12 +7,13 @@ const GraphicsSettings = (() => {
     <summary>Настройки графики</summary>
     <label>Film Grain <input type="checkbox" name="film-grain" checked></label>
     <label>RGB Split <input type="checkbox" name="rgb-split" checked></label>
+    <label>Vignette <input type="checkbox" name="vignette" checked></label>
   `;
   document.getElementById('resume-btn').before(panel);
 
-  const [grain, split] = panel.querySelectorAll('input');
+  const [grain, split, vignette] = panel.querySelectorAll('input');
   let effects;
-  for (const input of [grain, split]) {
+  for (const input of [grain, split, vignette]) {
     const key = 'neon-arena.graphics.' + input.name;
     try {
       const saved = localStorage.getItem(key);
@@ -36,15 +37,16 @@ const GraphicsSettings = (() => {
       let calls = renderer.info.render.calls;
       if (!effects) {
         effects = createScreenEffects(renderer);
-        // Первый кадр меню: прогреваем оба материала и затем восстанавливаем обычную сцену.
+        // Первый кадр меню: прогреваем все материалы и затем восстанавливаем обычную сцену.
         effects.draw(now, true, false);
         effects.draw(now, false, true);
+        effects.draw(now, false, false, true);
         if (!split.checked) effects.releaseFrame();
         renderer.render(scene, camera);
         calls = renderer.info.render.calls;
       }
-      if (grain.checked || split.checked) {
-        calls += effects.draw(now, grain.checked, split.checked);
+      if (grain.checked || split.checked || vignette.checked) {
+        calls += effects.draw(now, grain.checked, split.checked, vignette.checked);
       }
       return calls;
     },
@@ -86,11 +88,21 @@ function createScreenEffects(renderer) {
     }
   `, true);
 
+  // Тёмная виньетка затемняет края экрана; центр остаётся без затемнения.
+  const vignettePass = material({}, `
+    varying vec2 vUv;
+    void main() {
+      vec2 direction = vUv - vec2(0.5);
+      float dist = clamp(length(direction) * 1.41421356, 0.0, 1.0);
+      gl_FragColor = vec4(0.0, 0.0, 0.0, smoothstep(0.45, 1.0, dist) * 0.65);
+    }
+  `, true);
+
   // RGB Split копирует текущий кадр и делит каналы по радиусу от центра экрана.
   const splitPass = material({
     source: { value: null },
     resolution: { value: new THREE.Vector2(1, 1) },
-    intensity: { value: 6.5 },
+    intensity: { value: 8.0 },
     grain: { value: false }, seed: { value: 0 },
   }, `
     uniform sampler2D source;
@@ -147,9 +159,25 @@ function createScreenEffects(renderer) {
     renderer.state.unbindTexture();
   }
 
+  function renderPost() {
+    const autoClear = renderer.autoClear;
+    renderer.autoClear = false;
+    try {
+      renderer.render(postScene, postCamera);
+      return renderer.info.render.calls;
+    } finally {
+      renderer.autoClear = autoClear;
+    }
+  }
+
   return {
     releaseFrame,
-    draw(now, grain, split = false) {
+    draw(now, grain, split = false, vignette = false) {
+      let calls = 0;
+      if (vignette) {
+        quad.material = vignettePass;
+        calls += renderPost();
+      }
       const pass = split ? splitPass : grainPass;
       if (split) {
         copyFrame();
@@ -157,14 +185,8 @@ function createScreenEffects(renderer) {
       }
       pass.uniforms.seed.value = Math.floor(now * 0.024) % 4096;
       quad.material = pass;
-      const autoClear = renderer.autoClear;
-      renderer.autoClear = false;
-      try {
-        renderer.render(postScene, postCamera);
-        return renderer.info.render.calls;
-      } finally {
-        renderer.autoClear = autoClear;
-      }
+      calls += renderPost();
+      return calls;
     },
   };
 }
