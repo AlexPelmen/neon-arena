@@ -8,12 +8,13 @@ const GraphicsSettings = (() => {
     <label>Film Grain <input type="checkbox" name="film-grain" checked></label>
     <label>RGB Split <input type="checkbox" name="rgb-split" checked></label>
     <label>Vignette <input type="checkbox" name="vignette" checked></label>
+    <label>Blur <input type="checkbox" name="blur" checked></label>
   `;
   document.getElementById('resume-btn').before(panel);
 
-  const [grain, split, vignette] = panel.querySelectorAll('input');
+  const [grain, split, vignette, blur] = panel.querySelectorAll('input');
   let effects;
-  for (const input of [grain, split, vignette]) {
+  for (const input of [grain, split, vignette, blur]) {
     const key = 'neon-arena.graphics.' + input.name;
     try {
       const saved = localStorage.getItem(key);
@@ -27,7 +28,7 @@ const GraphicsSettings = (() => {
       try {
         localStorage.setItem(key, input.type === 'checkbox' ? String(input.checked) : input.value);
       } catch { /* Хранилище недоступно. */ }
-      if (!split.checked) effects?.releaseFrame();
+      if (!split.checked && !blur.checked) effects?.releaseFrame();
     });
   }
 
@@ -41,12 +42,13 @@ const GraphicsSettings = (() => {
         effects.draw(now, true, false);
         effects.draw(now, false, true);
         effects.draw(now, false, false, true);
-        if (!split.checked) effects.releaseFrame();
+        effects.draw(now, false, false, false, true);
+        if (!split.checked && !blur.checked) effects.releaseFrame();
         renderer.render(scene, camera);
         calls = renderer.info.render.calls;
       }
-      if (grain.checked || split.checked || vignette.checked) {
-        calls += effects.draw(now, grain.checked, split.checked, vignette.checked);
+      if (grain.checked || split.checked || vignette.checked || blur.checked) {
+        calls += effects.draw(now, grain.checked, split.checked, vignette.checked, blur.checked);
       }
       return calls;
     },
@@ -98,30 +100,47 @@ function createScreenEffects(renderer) {
     }
   `, true);
 
-  // RGB Split копирует текущий кадр и делит каналы по радиусу от центра экрана.
+  // Пост-проход: копирует текущий кадр, делит каналы по радиусу и размывает края экрана.
   const splitPass = material({
     source: { value: null },
     resolution: { value: new THREE.Vector2(1, 1) },
     intensity: { value: 8.0 },
+    split: { value: false }, blur: { value: false },
     grain: { value: false }, seed: { value: 0 },
   }, `
     uniform sampler2D source;
     uniform vec2 resolution;
     uniform float intensity;
+    uniform bool split;
+    uniform bool blur;
     uniform bool grain;
     varying vec2 vUv;
     ${noise}
     void main() {
       vec3 color = texture2D(source, vUv).rgb;
-      // Каналы расходятся от центра: в центре эффект отсутствует, к краям усиливается.
       vec2 direction = vUv - vec2(0.5);
       float dist = clamp(length(direction) * 1.41421356, 0.0, 1.0);
-      vec2 offset = normalize(direction + vec2(0.000001)) * intensity * dist * dist / resolution;
-      color = vec3(
-        texture2D(source, clamp(vUv + offset, 0.0, 1.0)).r,
-        color.g,
-        texture2D(source, clamp(vUv - offset, 0.0, 1.0)).b
-      );
+      if (split) {
+        // Каналы расходятся от центра: в центре эффект отсутствует, к краям усиливается.
+        vec2 offset = normalize(direction + vec2(0.000001)) * intensity * dist * dist / resolution;
+        color = vec3(
+          texture2D(source, clamp(vUv + offset, 0.0, 1.0)).r,
+          color.g,
+          texture2D(source, clamp(vUv - offset, 0.0, 1.0)).b
+        );
+      }
+      if (blur) {
+        // Круговое размытие с радиальным затуханием: центр остаётся чётким.
+        float strength = smoothstep(0.4, 1.0, dist);
+        vec2 radius = vec2(5.0) * strength / resolution;
+        vec3 blurred = texture2D(source, clamp(vUv + vec2(radius.x, 0.0), 0.0, 1.0)).rgb;
+        blurred += texture2D(source, clamp(vUv - vec2(radius.x, 0.0), 0.0, 1.0)).rgb;
+        blurred += texture2D(source, clamp(vUv + vec2(0.0, radius.y), 0.0, 1.0)).rgb;
+        blurred += texture2D(source, clamp(vUv - vec2(0.0, radius.y), 0.0, 1.0)).rgb;
+        blurred += texture2D(source, clamp(vUv + radius, 0.0, 1.0)).rgb;
+        blurred += texture2D(source, clamp(vUv - radius, 0.0, 1.0)).rgb;
+        color = mix(color, blurred / 6.0, strength);
+      }
       if (grain) color += grainNoise() * 0.055;
       gl_FragColor = vec4(color, 1.0);
     }
@@ -172,15 +191,18 @@ function createScreenEffects(renderer) {
 
   return {
     releaseFrame,
-    draw(now, grain, split = false, vignette = false) {
+    draw(now, grain, split = false, vignette = false, blur = false) {
       let calls = 0;
       if (vignette) {
         quad.material = vignettePass;
         calls += renderPost();
       }
-      const pass = split ? splitPass : grainPass;
-      if (split) {
+      const usePost = split || blur;
+      const pass = usePost ? splitPass : grainPass;
+      if (usePost) {
         copyFrame();
+        splitPass.uniforms.split.value = split;
+        splitPass.uniforms.blur.value = blur;
         splitPass.uniforms.grain.value = grain;
       }
       pass.uniforms.seed.value = Math.floor(now * 0.024) % 4096;
