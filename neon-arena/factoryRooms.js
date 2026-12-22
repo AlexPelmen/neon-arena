@@ -48,9 +48,9 @@ function restFurniture(kit, index, x, z, w, d, seats) {
   makeRestSofa(kit, x, z, w, d, facing);
   bear(x, 1.85, z, .57, facing);
   for (const side of [-1, 1]) {
-    const sx = x + side * w * .26;
+    const sx = x + side * w * .18;
     seats.push({
-      x: sx, y: 1.73, z: z + facing * (d / 2 - .76),
+      x: sx, y: 1.90, z: z + facing * (d / 2 - .76),
       yaw: facing > 0 ? 0 : Math.PI,
       approach: { x: sx, y: 0, z: z + facing * (d / 2 + 1.07) },
     });
