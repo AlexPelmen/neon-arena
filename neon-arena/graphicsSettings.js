@@ -159,6 +159,10 @@ function createScreenEffects(renderer) {
         vec2 direction = vUv - vec2(0.5);
         float dist = clamp(length(direction) * 1.41421356, 0.0, 1.0);
         float falloff = 0.15 + 0.85 * dist * dist;
+        // В левом нижнем углу (там телефон) смещение полностью отключено (0);
+        // к остальной части экрана эффект плавно возвращается к полному.
+        float cornerDist = length(vUv);
+        falloff *= smoothstep(0.0, 0.6, cornerDist);
         splitOffset = normalize(direction + vec2(0.000001)) * intensity * falloff / resolution;
       }
       vec3 color;
