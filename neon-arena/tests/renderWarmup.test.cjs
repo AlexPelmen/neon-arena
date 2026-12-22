@@ -46,25 +46,69 @@ test('Прогрев роботов использует экранный буф
   assert.equal(run('renders[0].meshes.filter(m => m.material.emissive.getHex() === 0xffffff).length'), 2);
 });
 
-test('Подготовка цеха включает комнату, боевые эффекты, три типа роботов и босса', () => {
+test('Подготовка цеха включает комнату, боевые эффекты, три типа роботов, босса и останки', () => {
   const context = vm.createContext({});
   const run = script => vm.runInContext(script, context);
   run(`
     const floor = { number: 9 }, warmed = [];
     let battlePrepared = false;
+    const ENEMY_TYPES = { runner: { radius: 0.65 }, chaser: { radius: 0.85 }, tank: { radius: 1.5 } };
+    const BOSS = { radius: 2.6 };
     function prepareWorkshopScene() { warmed.push('room'); }
     function prepareBattleAssets() {
       if (battlePrepared) return false;
       battlePrepared = true; warmed.push('battle'); return true;
     }
     function prepareEnemyAssets(type, floor, color) { warmed.push(color ?? type); }
+    function enemyColor() { return 0xff2255; }
     function bossColor() { return 0xddddee; }
+    function prepareRemainsAssets() {}
+    function prepareRemainsModel(enemy) {
+      warmed.push((enemy.isBoss ? 'boss' : enemy.type) + '/v' + enemy.rig.variant);
+    }
     function finishWorkshopWarmup() { return true; }
   `);
   load(context, 'waves');
-  assert.deepEqual(Array.from(run('Array.from({ length: 6 }, () => prepareFactoryEnemies(floor))')), [false, false, false, false, false, true]);
-  assert.deepEqual(Array.from(run('warmed')), ['room', 'battle', 'runner', 'chaser', 'tank', 0xddddee]);
+  assert.deepEqual(Array.from(run('Array.from({ length: 14 }, () => prepareFactoryEnemies(floor))')), [...Array(13).fill(false), true]);
+  assert.deepEqual(Array.from(run('warmed')), [
+    'room', 'battle', 'runner', 'chaser', 'tank', 0xddddee,
+    'runner/v0', 'runner/v1', 'chaser/v0', 'chaser/v1',
+    'tank/v0', 'tank/v1', 'boss/v0', 'boss/v1',
+  ]);
   assert.equal(run('prepareFactoryEnemies(floor)'), true);
+  const boss = JSON.parse(run('JSON.stringify(remainsWarmupEnemy(6, floor, true))'));
+  assert.equal(boss.isBoss, true);
+  assert.equal(boss.type, 'tank');
+  assert.equal(boss.radius, 2.6);
+  assert.equal(boss.baseScale, 1.9);
+  assert.equal(run('remainsWarmupEnemy(0, floor, true).type'), 'runner');
+  assert.equal(run('remainsWarmupEnemy(1, floor, true).rig.variant'), 1);
+});
+
+test('Прогрев арены включает оба варианта останков всех типов', () => {
+  const context = vm.createContext({});
+  const run = script => vm.runInContext(script, context);
+  run(`
+    const warmed = [];
+    const ENEMY_TYPES = { runner: { radius: 0.65 }, chaser: { radius: 0.85 }, tank: { radius: 1.5 } };
+    const BOSS = { radius: 2.6 };
+    function prepareBattleAssets() { warmed.push('battle'); return false; }
+    function prepareRemainsAssets() {}
+    function prepareEnemyAssets(type, floor, color) { warmed.push(color ?? type); }
+    function enemyColor() { return 0xff2255; }
+    function bossColor() { return 0x2255ff; }
+    function prepareRemainsModel(enemy) {
+      warmed.push((enemy.isBoss ? 'boss' : enemy.type) + '/v' + enemy.rig.variant);
+    }
+    const renderer = { getContext: () => ({ finish() { warmed.push('finish'); } }) };
+  `);
+  load(context, 'waves');
+  run('prepareArenaEnemies()');
+  assert.deepEqual(Array.from(run('warmed')), [
+    'battle', 'runner', 'chaser', 'tank', 0x2255ff,
+    'runner/v0', 'runner/v1', 'chaser/v0', 'chaser/v1',
+    'tank/v0', 'tank/v1', 'boss/v0', 'boss/v1', 'finish',
+  ]);
 });
 
 test('Прогрев GPU проверяется без блокировки игрового кадра', () => {
