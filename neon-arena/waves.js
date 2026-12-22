@@ -18,12 +18,25 @@ function factoryWavePlan(floor) {
 }
 
 function prepareFactoryEnemies(floor) {
-  const plan = factoryWavePlan(floor);
+  if (!floor.roomPrepared) {
+    prepareWorkshopScene(floor);
+    floor.roomPrepared = true;
+    return false;
+  }
+  if (prepareBattleAssets()) return false;
   const index = floor.enemyPrepIndex ?? 0;
-  const type = plan.type ? (index === 0 ? plan.type : undefined) : MIXED_ENEMIES[index];
-  if (!type) return;
-  prepareEnemyAssets(type, floor);
+  if (index > MIXED_ENEMIES.length) return finishWorkshopWarmup(floor);
+  if (index === MIXED_ENEMIES.length) prepareEnemyAssets('tank', floor, bossColor(true));
+  else prepareEnemyAssets(MIXED_ENEMIES[index], floor);
   floor.enemyPrepIndex = index + 1;
+  return floor.enemyPrepIndex > MIXED_ENEMIES.length && finishWorkshopWarmup(floor);
+}
+
+function prepareArenaEnemies() {
+  prepareBattleAssets();
+  for (const type of MIXED_ENEMIES) prepareEnemyAssets(type);
+  prepareEnemyAssets('tank', null, bossColor(false));
+  renderer.getContext().finish();
 }
 
 function waveSpawnCount(waveNumber) {
