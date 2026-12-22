@@ -1,7 +1,8 @@
 'use strict';
 
 function restFurniture(kit, index, x, z, w, d, seats) {
-  const { box, ball, smoothBall, tube, sign } = kit;
+  const { box, ball, smoothBall, tube } = kit.soft;
+  const { sign } = kit;
   const pink = 0xff70ba, cream = 0xffd0db, ink = 0x401633;
   function bear(cx, y, cz, s) {
     function plush(tint, u, v, t, r) {

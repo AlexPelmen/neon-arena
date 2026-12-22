@@ -104,8 +104,25 @@ function factoryKit() {
     });
     resources.forEach(resource => resource.dispose());
   }
+  // Самосвет ~20% розового цеха отдыха для мягкой мебели (отдельный батч, не влияет на другие этажи).
+  const softSolid = solid.clone();
+  const softSmooth = smooth.clone();
+  for (const m of [softSolid, softSmooth]) {
+    // Нейтральный серый emissive; vColor в шейдере умножает его на цвет части,
+    // иначе Phong-uniform emissive тонировал бы белые части в розовый.
+    m.emissive.setHex(0x333333);
+    m.onBeforeCompile = shader => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        'vec3 totalEmissiveRadiance = emissive;',
+        'vec3 totalEmissiveRadiance = emissive * vColor;');
+    };
+  }
+  const soft = Object.fromEntries(['box', 'ball', 'tube'].map(shape => [shape,
+    (color, x, y, z, w, h, d, glow = softSolid, rx = 0, ry = 0, rz = 0) =>
+      part(root, shape, color, x, y, z, w, h, d, glow, rx, ry, rz)]));
+  soft.smoothBall = (color, x, y, z, w, h, d) => part(root, 'ball', color, x, y, z, w, h, d, softSmooth);
   return {
-    root, collider, sign, finish, dispose, movingGroup, ...groupParts(root),
+    root, collider, sign, finish, dispose, movingGroup, soft, ...groupParts(root),
     smoothBall: (color, x, y, z, w, h, d) => part(root, 'ball', color, x, y, z, w, h, d, smooth),
   };
 }
