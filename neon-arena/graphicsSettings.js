@@ -1,20 +1,25 @@
 'use strict';
 
+// Глитч: базовая интенсивность на полном HP; максимум при 20% здоровья. Смещения в пикселях.
+const GLITCH = { intensity: 0.5, maxIntensity: 2.0, lowHpRatio: 0.2, updateRate: 12.0, sliceCount: 40.0, maxDisplacement: 24.0, maxRgbOffset: 12.0, glitchProbability: 0.15 };
+
 const GraphicsSettings = (() => {
   const panel = document.createElement('details');
   panel.id = 'pause-graphics';
   panel.innerHTML = `
     <summary>Настройки графики</summary>
-    <label>Film Grain <input type="checkbox" name="film-grain" checked></label>
+    <label>Film Grain <input type="checkbox" name="film-grain"></label>
     <label>RGB Split <input type="checkbox" name="rgb-split" checked></label>
     <label>Vignette <input type="checkbox" name="vignette" checked></label>
-    <label>Blur <input type="checkbox" name="blur" checked></label>
+    <label>Blur <input type="checkbox" name="blur"></label>
+    <label>Comic Shading <input type="checkbox" name="comic-shading"></label>
+    <label>RGB Glitch <input type="checkbox" name="rgb-glitch" checked></label>
   `;
   document.getElementById('resume-btn').before(panel);
 
-  const [grain, split, vignette, blur] = panel.querySelectorAll('input');
+  const [grain, split, vignette, blur, comic, glitch] = panel.querySelectorAll('input');
   let effects;
-  for (const input of [grain, split, vignette, blur]) {
+  for (const input of [grain, split, vignette, blur, comic, glitch]) {
     const key = 'neon-arena.graphics.' + input.name;
     try {
       const saved = localStorage.getItem(key);
@@ -28,11 +33,23 @@ const GraphicsSettings = (() => {
       try {
         localStorage.setItem(key, input.type === 'checkbox' ? String(input.checked) : input.value);
       } catch { /* Хранилище недоступно. */ }
-      if (!split.checked && !blur.checked) effects?.releaseFrame();
+      if (input === comic && typeof applyRobotShading === 'function') applyRobotShading(comic.checked);
+      if (!split.checked && !blur.checked && !glitch.checked) effects?.releaseFrame();
     });
   }
 
+  // Интенсивность глитча растёт по мере падения здоровья: базовая на полном HP, максимум на 20% HP, линейно между.
+  const glitchAmount = () => {
+    if (!glitch.checked) return 0;
+    const ratio = Math.min(1, Math.max(0, hp / maxHealth()));
+    const ramp = Math.min(1, Math.max(0, (1 - ratio) / (1 - GLITCH.lowHpRatio)));
+    const amount = GLITCH.intensity + (GLITCH.maxIntensity - GLITCH.intensity) * ramp;
+    // Когда персонаж стоит, эффект глитча вдвое слабее.
+    return player.isMoving ? amount : amount / 2;
+  };
+
   return {
+    robotShadingChecked: () => comic.checked,
     render(now) {
       renderer.render(scene, camera);
       let calls = renderer.info.render.calls;
@@ -43,12 +60,13 @@ const GraphicsSettings = (() => {
         effects.draw(now, false, true);
         effects.draw(now, false, false, true);
         effects.draw(now, false, false, false, true);
-        if (!split.checked && !blur.checked) effects.releaseFrame();
+        effects.draw(now, false, split.checked, false, false, glitchAmount());
+        if (!split.checked && !blur.checked && !glitch.checked) effects.releaseFrame();
         renderer.render(scene, camera);
         calls = renderer.info.render.calls;
       }
-      if (grain.checked || split.checked || vignette.checked || blur.checked) {
-        calls += effects.draw(now, grain.checked, split.checked, vignette.checked, blur.checked);
+      if (grain.checked || split.checked || vignette.checked || blur.checked || glitch.checked) {
+        calls += effects.draw(now, grain.checked, split.checked, vignette.checked, blur.checked, glitchAmount());
       }
       return calls;
     },
@@ -69,6 +87,7 @@ function createScreenEffects(renderer) {
       v += dot(v, v.yzx + 33.33);
       return fract((v.x + v.y) * v.z) - 0.5;
     }
+    float hash(float n) { return fract(sin(n) * 43758.5453); }
   `;
 
   function material(uniforms, fragmentShader, transparent = false) {
@@ -100,13 +119,21 @@ function createScreenEffects(renderer) {
     }
   `, true);
 
-  // Пост-проход: копирует текущий кадр, делит каналы по радиусу и размывает края экрана.
+  // Пост-проход: копирует текущий кадр, делит каналы по радиусу, размывает края экрана и применяет глитч-сдвиг полос.
   const splitPass = material({
     source: { value: null },
     resolution: { value: new THREE.Vector2(1, 1) },
-    intensity: { value: 8.0 },
+    intensity: { value: 12.0 },
     split: { value: false }, blur: { value: false },
     grain: { value: false }, seed: { value: 0 },
+    glitch: { value: false },
+    time: { value: 0 },
+    glitchIntensity: { value: GLITCH.intensity },
+    updateRate: { value: GLITCH.updateRate },
+    sliceCount: { value: GLITCH.sliceCount },
+    maxDisplacement: { value: GLITCH.maxDisplacement },
+    maxRgbOffset: { value: GLITCH.maxRgbOffset },
+    glitchProbability: { value: GLITCH.glitchProbability },
   }, `
     uniform sampler2D source;
     uniform vec2 resolution;
@@ -114,23 +141,57 @@ function createScreenEffects(renderer) {
     uniform bool split;
     uniform bool blur;
     uniform bool grain;
+    uniform bool glitch;
+    uniform float time;
+    uniform float glitchIntensity;
+    uniform float updateRate;
+    uniform float sliceCount;
+    uniform float maxDisplacement;
+    uniform float maxRgbOffset;
+    uniform float glitchProbability;
     varying vec2 vUv;
     ${noise}
     void main() {
-      vec3 color = texture2D(source, vUv).rgb;
-      vec2 direction = vUv - vec2(0.5);
-      float dist = clamp(length(direction) * 1.41421356, 0.0, 1.0);
+      vec2 uv = vUv;
+      vec2 splitOffset = vec2(0.0);
       if (split) {
-        // Каналы расходятся от центра: в центре эффект отсутствует, к краям усиливается.
-        vec2 offset = normalize(direction + vec2(0.000001)) * intensity * dist * dist / resolution;
+        // Каналы расходятся от центра: в центре лёгкий эффект, к краям усиливается.
+        vec2 direction = vUv - vec2(0.5);
+        float dist = clamp(length(direction) * 1.41421356, 0.0, 1.0);
+        float falloff = 0.15 + 0.85 * dist * dist;
+        splitOffset = normalize(direction + vec2(0.000001)) * intensity * falloff / resolution;
+      }
+      vec3 color;
+      float glitchMask = 0.0;
+      float rgbOffset = 0.0;
+      if (glitch) {
+        // Помехи обновляются дискретно, поэтому сдвиг полос резкий, без интерполяции.
+        float tick = floor(time * updateRate);
+        float sliceIndex = floor(vUv.y * sliceCount);
+        float seedValue = sliceIndex * 127.1 + tick * 311.7;
+        float noiseValue = hash(seedValue);
+        float probability = glitchProbability * glitchIntensity;
+        glitchMask = step(1.0 - probability, noiseValue);
+        uv.x += (hash(seedValue + 1.0) * 2.0 - 1.0) * maxDisplacement * glitchIntensity * glitchMask / resolution.x;
+        rgbOffset = (hash(seedValue + 2.0) * 2.0 - 1.0) * maxRgbOffset * glitchIntensity * glitchMask / resolution.x;
+      }
+      vec2 rgbOffsetUv = splitOffset + vec2(rgbOffset, 0.0);
+      bool hasOffset = split || rgbOffset != 0.0;
+      if (hasOffset) {
+        // При нулевой интенсивности глитч и выключенном split выборка остаётся одной.
+        vec3 base = texture2D(source, clamp(uv, 0.0, 1.0)).rgb;
         color = vec3(
-          texture2D(source, clamp(vUv + offset, 0.0, 1.0)).r,
-          color.g,
-          texture2D(source, clamp(vUv - offset, 0.0, 1.0)).b
+          texture2D(source, clamp(uv + rgbOffsetUv, 0.0, 1.0)).r,
+          base.g,
+          texture2D(source, clamp(uv - rgbOffsetUv, 0.0, 1.0)).b
         );
+      } else {
+        color = texture2D(source, vUv).rgb;
       }
       if (blur) {
         // Круговое размытие с радиальным затуханием: центр остаётся чётким.
+        vec2 direction = vUv - vec2(0.5);
+        float dist = clamp(length(direction) * 1.41421356, 0.0, 1.0);
         float strength = smoothstep(0.4, 1.0, dist);
         vec2 radius = vec2(5.0) * strength / resolution;
         vec3 blurred = texture2D(source, clamp(vUv + vec2(radius.x, 0.0), 0.0, 1.0)).rgb;
@@ -191,19 +252,23 @@ function createScreenEffects(renderer) {
 
   return {
     releaseFrame,
-    draw(now, grain, split = false, vignette = false, blur = false) {
+    draw(now, grain, split = false, vignette = false, blur = false, glitchIntensity = 0) {
       let calls = 0;
       if (vignette) {
         quad.material = vignettePass;
         calls += renderPost();
       }
-      const usePost = split || blur;
+      const usePost = split || blur || glitchIntensity > 0;
       const pass = usePost ? splitPass : grainPass;
       if (usePost) {
         copyFrame();
         splitPass.uniforms.split.value = split;
         splitPass.uniforms.blur.value = blur;
         splitPass.uniforms.grain.value = grain;
+        splitPass.uniforms.glitch.value = glitchIntensity > 0;
+        // time в секундах: помехи пересобираются updateRate раз в секунду.
+        splitPass.uniforms.time.value = now / 1000;
+        splitPass.uniforms.glitchIntensity.value = Math.min(Math.max(glitchIntensity, 0), GLITCH.maxIntensity);
       }
       pass.uniforms.seed.value = Math.floor(now * 0.024) % 4096;
       quad.material = pass;
