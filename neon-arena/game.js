@@ -17,7 +17,9 @@ function startGame() {
   player.kx = 0; player.kz = 0;
   dashT = dashIFrameT = 0;
   resetResources();
-  shake = 0; dmgFlash = 0; hitmarkerT = 0; lastVigOp = -1;
+  shake = 0; dmgFlash = 0; hitmarkerT = 0; lastVigOp = -1; heartBeatT = 0; screenSat = 1;
+  Snd.setReverb(0);
+  Snd.setMuffle(false);
   waveActive = false; waveBreakT = 0; toSpawn = 0; spawnT = 0;
   startScreen.classList.add('hidden');
   pauseScreen.classList.add('hidden');
@@ -29,7 +31,7 @@ function startGame() {
   bossHudEl.classList.add('hidden');
   updateWeaponSlots();
   hudCache.score = -1; hudCache.wave = -1; hudCache.enemies = -1;
-  hudCache.combo = -1; hudCache.hp = -1; hudCache.ammo = -1; hudCache.low = null;
+  hudCache.combo = -1; hudCache.hp = -1; hudCache.ammo = -1; hudCache.low = null; hudCache.sat = -1;
 
   state = 'playing';
   applyGunVisual();

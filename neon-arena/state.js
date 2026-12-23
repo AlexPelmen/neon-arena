@@ -32,7 +32,7 @@ let timeSinceDamage = 99;
 let waveActive = false, waveBreakT = 0, toSpawn = 0, spawnT = 0;
 
 // эффекты
-let shake = 0, dmgFlash = 0, hitmarkerT = 0, lastVigOp = -1;
+let shake = 0, dmgFlash = 0, hitmarkerT = 0, lastVigOp = -1, heartBeatT = 0, screenSat = 1;
 
 // сущности
 const enemies = [];
@@ -81,5 +81,5 @@ const weaponSlotEls = Array.prototype.slice.call(document.querySelectorAll('.wea
 const bossHudEl = document.getElementById('boss-hud');
 const bossBarEl = document.getElementById('boss-bar');
 
-const hudCache = { score: -1, wave: -1, enemies: -1, combo: -1, hp: -1, ammo: -1, low: null, boss: -1 };
+const hudCache = { score: -1, wave: -1, enemies: -1, combo: -1, hp: -1, ammo: -1, low: null, boss: -1, sat: -1 };
 

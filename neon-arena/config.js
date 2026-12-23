@@ -19,6 +19,8 @@ const CFG = {
   comboWindow: 3,       // окно комбо (сек)
   maxCombo: 8,
   lowHpThreshold: 30,
+  heartbeatHp: 20,     // % HP: сердцебиение и обесцвечивание экрана
+  desatMin: 0.3,       // минимальная насыщенность экрана при низком HP
   dashDist: 9,          // дистанция рывка (Shift)
   dashTime: 0.25,       // длительность рывка (сек)
   maxEnergy: 4, energyInterval: 3,

@@ -61,6 +61,30 @@ function updateHud(dt) {
     healthBarEl.classList.toggle('low', low);
     lowhpVigEl.classList.toggle('hidden', !low);
   }
+  // Сердцебиение и падение насыщенности экрана при HP ниже 20%.
+  const hpRatio = hp / maxHealth();
+  const critical = hpRatio < CFG.heartbeatHp / 100;
+  if (critical) {
+    heartBeatT -= dt;
+    if (heartBeatT <= 0) {
+      Snd.heartBeat();
+      heartBeatT = .5 + .5 * Math.min(1, hpRatio * 5); // 20% HP — 1 с, 0% — 0.5 с
+    }
+  } else {
+    heartBeatT = 0;
+  }
+  // Reverb over all game sounds while HP is critical.
+  Snd.setReverb(critical ? .35 : 0);
+  Snd.setMuffle(critical);
+  const targetSat = critical ? CFG.desatMin : 1;
+  if (screenSat !== targetSat) {
+    screenSat += (targetSat - screenSat) * Math.min(1, dt * 2.5);
+    if (Math.abs(screenSat - targetSat) < .004) screenSat = targetSat;
+  }
+  if (screenSat !== hudCache.sat) {
+    hudCache.sat = screenSat;
+    container.style.filter = screenSat >= 1 ? '' : 'saturate(' + screenSat.toFixed(2) + ')';
+  }
   document.getElementById('ammo-box').hidden = !weaponAvailable(weaponIdx);
   if (mag !== hudCache.ammo) { ammoEl.textContent = mag; hudCache.ammo = mag; }
   if (reserves[weaponIdx] !== hudCache.reserve) {

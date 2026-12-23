@@ -7,6 +7,12 @@ const Snd = {
   noiseBuf: null,
   volume: 1,
   master: null,
+  revSend: null,
+  busSend: null,
+  reverbLevel: 0,
+  shelf: null,
+  musicRev: null,
+  muffled: false,
   lastHit: -1,
   lastChaserShot: -1,
   lastChaserGain: 0,
@@ -39,12 +45,69 @@ const Snd = {
     this.bus.release.value = .10;
     this.master = this.ctx.createGain();
     this.master.gain.value = this.volume;
-    this.bus.connect(this.master);
+    this.shelf = this.ctx.createBiquadFilter();
+    this.shelf.type = 'lowpass';
+    this.shelf.frequency.value = 20000;
+    this.shelf.connect(this.master);
+    this.bus.connect(this.shelf);
     this.master.connect(this.ctx.destination);
     const len = Math.floor(this.ctx.sampleRate); // 1 секунда шума
     this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const data = this.noiseBuf.getChannelData(0);
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    this.initReverb();
+    if (typeof Music !== 'undefined' && Music.track) this.routeMusic(Music.track);
+  },
+
+  // Music through WebAudio so the low-HP reverb and muffle affect it too.
+  routeMusic(el) {
+    const src = this.ctx.createMediaElementSource(el);
+    src.connect(this.shelf);
+    this.musicRev = this.ctx.createGain();
+    this.musicRev.gain.value = 0;
+    src.connect(this.musicRev);
+    this.musicRev.connect(this.revSend);
+  },
+
+  // Long reverb bus: synthesized noise impulse (~4 s, slow decay). Wet goes straight
+  // to master so the bus compressor cannot squash the tail between beats.
+  initReverb() {
+    const dur = 4, rate = this.ctx.sampleRate;
+    const buf = this.ctx.createBuffer(2, Math.floor(dur * rate), rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buf.getChannelData(ch);
+      for (let i = 0; i < data.length; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 1.8;
+      }
+    }
+    const conv = this.ctx.createConvolver();
+    conv.buffer = buf;
+    const wet = this.ctx.createGain();
+    wet.gain.value = 1.6;
+    this.revSend = this.ctx.createGain();
+    this.revSend.connect(conv);
+    conv.connect(wet);
+    wet.connect(this.shelf);
+    // Global send from the SFX bus, gated by setReverb() (on at low HP).
+    this.busSend = this.ctx.createGain();
+    this.busSend.gain.value = 0;
+    this.bus.connect(this.busSend);
+    this.busSend.connect(this.revSend);
+  },
+
+  // Ramp the global reverb send for all bus sounds; 0 = off.
+  setReverb(level) {
+    if (!this.ctx || !this.busSend || this.reverbLevel === level) return;
+    this.reverbLevel = level;
+    this.busSend.gain.setTargetAtTime(level, this.ctx.currentTime, .05);
+    if (this.musicRev) this.musicRev.gain.setTargetAtTime(level, this.ctx.currentTime, .05);
+  },
+
+  // Low-HP muffle: lowpass sweeps 20 kHz -> 3 kHz, cutting the highs.
+  setMuffle(on) {
+    if (!this.ctx || !this.shelf || this.muffled === on) return;
+    this.muffled = on;
+    this.shelf.frequency.setTargetAtTime(on ? 3000 : 20000, this.ctx.currentTime, .05);
   },
 
   setVolume(volume) {
@@ -71,7 +134,7 @@ const Snd = {
     return { src, gain: gain.gain, pan: stereo && stereo.pan };
   },
 
-  tone(type, f0, f1, dur, vol, delay) {
+  tone(type, f0, f1, dur, vol, delay, rev, out) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime + (delay || 0);
     const osc = this.ctx.createOscillator();
@@ -82,12 +145,13 @@ const Snd = {
     gain.gain.setValueAtTime(vol, t);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     osc.connect(gain);
-    gain.connect(this.bus);
+    gain.connect(out || this.bus);
+    if (rev && this.revSend) gain.connect(this.revSend);
     osc.start(t);
     osc.stop(t + dur + 0.05);
   },
 
-  noise(dur, vol, f0, f1, filterType, delay) {
+  noise(dur, vol, f0, f1, filterType, delay, rev, out) {
     if (!this.ctx || !this.noiseBuf) return;
     const t = this.ctx.currentTime + (delay || 0);
     const src = this.ctx.createBufferSource();
@@ -103,7 +167,8 @@ const Snd = {
     gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(filt);
     filt.connect(gain);
-    gain.connect(this.bus);
+    gain.connect(out || this.bus);
+    if (rev && this.revSend) gain.connect(this.revSend);
     src.start(t);
     src.stop(t + dur + 0.05);
   },
@@ -117,6 +182,14 @@ const Snd = {
     this.sample('impact', .33 * level, .85 + Math.random() * .30, null, 0, .027);
   },
   kill()        { this.tone('sawtooth', 320, 45, 0.22, 0.14); this.noise(0.18, 0.10, 1600, 120, 'lowpass'); },
+  // Heartbeat: deep lub-dub, past the compressor, with a long reverb tail.
+  heartBeat() {
+    if (!this.ctx) return;
+    this.tone('sine', 64, 36, 0.16, 1.8, 0, true, this.shelf);
+    this.noise(0.10, 0.48, 130, 42, 'lowpass', 0, true, this.shelf);
+    this.tone('sine', 55, 32, 0.13, 1.26, 0.24, true, this.shelf);
+    this.noise(0.09, 0.33, 115, 38, 'lowpass', 0.24, true, this.shelf);
+  },
   hurt(source) {
     const rate = .92 + Math.random() * .16;
     if (source === 'projectile') this.sample('energyHit', .45, rate);
