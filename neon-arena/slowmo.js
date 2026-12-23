@@ -28,10 +28,12 @@ document.body.appendChild(slowHint);
 function activateSlowmo() {
   if (slowmoActive || state !== 'playing' || finisher || throwBack || factoryLocked()) return;
   slowmoActive = true;
+  Snd.slowDrone(true);
 }
 
 function deactivateSlowmo() {
   slowmoActive = false;
+  Snd.slowDrone(false);
   clearSlowOutline();
 }
 

@@ -110,6 +110,120 @@ const Snd = {
     this.shelf.frequency.setTargetAtTime(20000 * Math.pow(.15, level), this.ctx.currentTime, .05);
   },
 
+  // Low drone with heavy reverb for slow-motion: detuned subs + wind-like noise,
+  // routed to the shelf (past the compressor) and strongly into the reverb bus.
+  slowDrone(on) {
+    if (!this.ctx) return;
+    if (on && this.drone) return;
+    if (!on && !this.drone) return;
+    const t = this.ctx.currentTime;
+    if (on) {
+      const out = this.ctx.createGain();
+      out.gain.setValueAtTime(0, t);
+      out.gain.linearRampToValueAtTime(.5, t + .25);
+      out.connect(this.shelf);
+      if (this.revSend) out.connect(this.revSend);
+      const mix = this.ctx.createGain();
+      mix.gain.value = .32;
+      mix.connect(out);
+      const oscs = [];
+      // Богатый спектр: суб-основной тон, средние обертоны с тремоло и
+      // «пила» через низкий ФНЧ для гармонической окраски.
+      const layers = [
+        { f: 55, det: 0, g: 1, type: 'sine', drift: 3 },
+        { f: 55.4, det: 6, g: .8, type: 'sine', drift: 4 },
+        { f: 82.5, det: -5, g: .5, type: 'sine', drift: 5 },
+        { f: 110.2, det: 9, g: .3, type: 'triangle', drift: 6 },
+        { f: 164.8, det: -7, g: .16, type: 'sine', drift: 8, trem: .22 },
+        { f: 220.6, det: 11, g: .11, type: 'sine', drift: 10, trem: .3 },
+        { f: 329.6, det: -13, g: .06, type: 'sine', drift: 14, trem: .42 },
+        { f: 440.9, det: 17, g: .035, type: 'sine', drift: 18, trem: .55 },
+      ];
+      for (const L of layers) {
+        const osc = this.ctx.createOscillator();
+        osc.type = L.type;
+        osc.frequency.value = L.f;
+        osc.detune.value = L.det;
+        const og = this.ctx.createGain();
+        og.gain.value = L.g;
+        // Медленный дрейф высоты — «дыхание» гудения.
+        const lfo = this.ctx.createOscillator();
+        lfo.frequency.value = .13 + Math.random() * .1;
+        const lfoG = this.ctx.createGain();
+        lfoG.gain.value = L.drift;
+        lfo.connect(lfoG);
+        lfoG.connect(osc.detune);
+        osc.connect(og);
+        if (L.trem) {
+          // Мерцание верхних обертонов.
+          const trem = this.ctx.createOscillator();
+          trem.frequency.value = L.trem * (.8 + Math.random() * .4);
+          const tremG = this.ctx.createGain();
+          tremG.gain.value = L.g * .5;
+          trem.connect(tremG);
+          tremG.connect(og.gain);
+          og.gain.value = L.g * .5;
+          trem.start(t);
+          oscs.push(trem);
+        }
+        og.connect(mix);
+        osc.start(t);
+        lfo.start(t);
+        oscs.push(osc, lfo);
+      }
+      // Гармоническая «середина»: пила 55 Гц через ФНЧ 700 Гц.
+      const saw = this.ctx.createOscillator();
+      saw.type = 'sawtooth';
+      saw.frequency.value = 55.15;
+      const sawF = this.ctx.createBiquadFilter();
+      sawF.type = 'lowpass';
+      sawF.frequency.value = 700;
+      sawF.Q.value = 1.2;
+      const sawG = this.ctx.createGain();
+      sawG.gain.value = .14;
+      const sawLfo = this.ctx.createOscillator();
+      sawLfo.frequency.value = .09;
+      const sawLfoG = this.ctx.createGain();
+      sawLfoG.gain.value = 160;
+      sawLfo.connect(sawLfoG);
+      sawLfoG.connect(sawF.frequency);
+      saw.connect(sawF);
+      sawF.connect(sawG);
+      sawG.connect(mix);
+      saw.start(t);
+      sawLfo.start(t);
+      oscs.push(saw, sawLfo);
+      // Шумовой «ветер» под гудением: bandpass с медленным блужданием.
+      const wind = this.ctx.createBufferSource();
+      wind.buffer = this.noiseBuf;
+      wind.loop = true;
+      const wf = this.ctx.createBiquadFilter();
+      wf.type = 'bandpass';
+      wf.frequency.value = 340;
+      wf.Q.value = 1.8;
+      const wLfo = this.ctx.createOscillator();
+      wLfo.frequency.value = .07;
+      const wLfoG = this.ctx.createGain();
+      wLfoG.gain.value = 90;
+      wLfo.connect(wLfoG);
+      wLfoG.connect(wf.frequency);
+      const wg = this.ctx.createGain();
+      wg.gain.value = .16;
+      wind.connect(wf);
+      wf.connect(wg);
+      wg.connect(mix);
+      wind.start(t);
+      wLfo.start(t);
+      this.drone = { out, nodes: [...oscs, wind, wLfo] };
+      return;
+    }
+    const d = this.drone;
+    this.drone = null;
+    d.out.gain.cancelScheduledValues(t);
+    d.out.gain.setTargetAtTime(0, t, .12);
+    for (const n of d.nodes) n.stop(t + 1);
+  },
+
   setVolume(volume) {
     this.volume = volume;
     if (this.master) this.master.gain.setTargetAtTime(volume, this.ctx.currentTime, .02);
