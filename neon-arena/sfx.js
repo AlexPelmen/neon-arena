@@ -12,7 +12,7 @@ const Snd = {
   reverbLevel: 0,
   shelf: null,
   musicRev: null,
-  muffled: false,
+  muffleLevel: 0,
   lastHit: -1,
   lastChaserShot: -1,
   lastChaserGain: 0,
@@ -103,11 +103,11 @@ const Snd = {
     if (this.musicRev) this.musicRev.gain.setTargetAtTime(level, this.ctx.currentTime, .05);
   },
 
-  // Low-HP muffle: lowpass sweeps 20 kHz -> 3 kHz, cutting the highs.
-  setMuffle(on) {
-    if (!this.ctx || !this.shelf || this.muffled === on) return;
-    this.muffled = on;
-    this.shelf.frequency.setTargetAtTime(on ? 3000 : 20000, this.ctx.currentTime, .05);
+  // Low-HP muffle (0..1): lowpass sweeps 20 kHz -> 3 kHz, cutting the highs.
+  setMuffle(level) {
+    if (!this.ctx || !this.shelf || this.muffleLevel === level) return;
+    this.muffleLevel = level;
+    this.shelf.frequency.setTargetAtTime(20000 * Math.pow(.15, level), this.ctx.currentTime, .05);
   },
 
   setVolume(volume) {

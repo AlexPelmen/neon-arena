@@ -19,7 +19,7 @@ function startGame() {
   resetResources();
   shake = 0; dmgFlash = 0; hitmarkerT = 0; lastVigOp = -1; heartBeatT = 0; screenSat = 1;
   Snd.setReverb(0);
-  Snd.setMuffle(false);
+  Snd.setMuffle(0);
   waveActive = false; waveBreakT = 0; toSpawn = 0; spawnT = 0;
   startScreen.classList.add('hidden');
   pauseScreen.classList.add('hidden');

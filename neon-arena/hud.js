@@ -73,10 +73,11 @@ function updateHud(dt) {
   } else {
     heartBeatT = 0;
   }
-  // Reverb over all game sounds while HP is critical.
-  Snd.setReverb(critical ? .35 : 0);
-  Snd.setMuffle(critical);
-  const targetSat = critical ? CFG.desatMin : 1;
+  // Плавная сила лоу-хп эффектов: 0 на 40% HP, максимум на 0%.
+  const fx = Math.max(0, Math.min(1, (CFG.fxHp / 100 - hpRatio) / (CFG.fxHp / 100)));
+  Snd.setReverb(.35 * fx);
+  Snd.setMuffle(fx);
+  const targetSat = 1 - (1 - CFG.desatMin) * fx;
   if (screenSat !== targetSat) {
     screenSat += (targetSat - screenSat) * Math.min(1, dt * 2.5);
     if (Math.abs(screenSat - targetSat) < .004) screenSat = targetSat;
