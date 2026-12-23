@@ -33,8 +33,14 @@ const Snd = {
       if (this.ctx.state === 'suspended') this.ctx.resume();
       return;
     }
+    this.build();
+  },
+
+  // Pre-renders the whole sound bank so pressing Start doesn't stall the game.
+  // Without a user gesture the context just stays suspended until init() resumes it.
+  build() {
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
+    if (!AC || this.ctx) return;
     this.ctx = new AC();
     this.bank = makeSoundBank(this.ctx);
     this.bus = this.ctx.createDynamicsCompressor();

@@ -152,13 +152,41 @@ document.addEventListener('pointerlockerror', () => {
   }
 });
 
+function runLoadSteps(steps) {
+  let i = 0;
+  const next = () => {
+    if (i < steps.length) {
+      loadingStepEl.textContent = steps[i][0];
+      loadingBarEl.style.width = Math.round((i + 1) / steps.length * 100) + '%';
+      requestAnimationFrame(() => { steps[i][1](); i++; next(); });
+    } else {
+      loadingScreen.classList.add('hidden');
+      startGame();
+    }
+  };
+  next();
+}
+
 function launch(selected, withProgression = progressionEnabled) {
   mode = selected; progressionEnabled = selected === 'escape' && withProgression;
   Snd.init();
   requestLock();
-  setTimeout(() => {
-    if (state === 'menu' || state === 'gameover') startGame();
-  }, 400);
+  if (selected !== 'escape') {
+    setTimeout(() => {
+      if (state === 'menu' || state === 'gameover') startGame();
+    }, 400);
+    return;
+  }
+  const retry = state === 'gameover' && factory && hp <= 0;
+  loadingScreen.classList.remove('hidden');
+  startScreen.classList.add('hidden');
+  gameoverScreen.classList.add('hidden');
+  const steps = [['Звуки', () => Snd.build()]];
+  steps.push(retry
+    ? ['Цех', () => { loadWorkshop(); workshopPrebuilt = true; }]
+    : ['Цех', () => { unloadWorkshop(); factory = { route: factoryRoute(), index: 0 }; loadWorkshop(); workshopPrebuilt = true; }]);
+  steps.push(['Графика', () => { if (typeof renderer !== 'undefined' && renderer && renderer.compile) renderer.compile(scene, camera); }]);
+  runLoadSteps(steps);
 }
 
 startBtn.addEventListener('click', () => launch('escape', progressionCheckbox.checked));
@@ -243,6 +271,9 @@ function updateCombat(dt, clockStep) {
 }
 
 loadRewardSettings();
+// Render the sound bank while the start screen is up, off the launch critical path.
+if (window.requestIdleCallback) requestIdleCallback(() => Snd.build(), { timeout: 2000 });
+else setTimeout(() => Snd.build(), 150);
 initThree();
 initEnemyBatches();
 initLocations();

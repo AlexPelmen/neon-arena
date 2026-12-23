@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>NEON ARENA — неоновый 3D-шутер</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=workshop-12">
   <link rel="stylesheet" href="performanceHud.css">
   <link rel="stylesheet" href="escape.css">
   <link rel="stylesheet" href="tutorial.css?v=workshop-5">
@@ -123,6 +123,14 @@
       <p class="hint">Клик захватит курсор. · <a href="machine-stand.html" target="_blank" rel="noopener" style="color:var(--neon-cyan)">Тестовая комната станков</a></p>
     </div>
   </div>
+  <!-- ================= экран загрузки ================= -->
+  <div id="loading-screen" class="hidden">
+    <div class="panel">
+      <h2 class="title small">ЗАГРУЗКА</h2>
+      <p id="loading-step" class="subtitle">Подготовка…</p>
+      <div id="loading-bar-wrap"><div id="loading-bar"></div></div>
+    </div>
+  </div>
   <!-- ================= пауза ================= -->
   <div id="pause-screen" class="hidden">
     <div class="panel">
@@ -174,11 +182,11 @@
   </div>
   <script src="three-r128.min.js"></script>
   <script src="config.js"></script>
-  <script src="state.js?v=workshop-5"></script>
+  <script src="state.js?v=workshop-12"></script>
   <script src="resources.js"></script>
   <script src="reloadAudio.js"></script>
   <script src="soundBank.js"></script>
-  <script src="sfx.js"></script>
+  <script src="sfx.js?v=workshop-11"></script>
   <script src="roomAudio.js"></script>
   <script src="robotAudio.js"></script>
   <script src="music.js"></script>
@@ -225,14 +233,14 @@
   <script src="machineScenery.js"></script>
   <script src="machinery.js"></script>
   <script src="lathe.js?v=workshop-5"></script>
-  <script src="factoryDoors.js"></script>
+  <script src="factoryDoors.js?v=workshop-12"></script>
   <script src="tutorial.js"></script>
   <script src="armory.js?v=workshop-5"></script>
   <script src="machineCamera.js?v=workshop-5"></script>
   <script src="latheOperation.js?v=workshop-5"></script>
   <script src="foremen.js"></script>
   <script src="mission.js?v=workshop-5"></script>
-  <script src="escape.js"></script>
+  <script src="escape.js?v=workshop-12"></script>
   <script src="modifiers.js"></script>
   <script src="rewardSettings.js"></script>
   <script src="rewardDialog.js?v=workshop-5"></script>
@@ -248,7 +256,7 @@
   <script src="meshGlbTextures.js"></script>
   <script src="meshGlb.js"></script>
   <script src="meshDebugPreview.js"></script>
-  <script src="game.js?v=workshop-5"></script>
+  <script src="game.js?v=workshop-12"></script>
   <script src="meshDebug.js"></script>
   <script src="cheats.js"></script>
 </body>
