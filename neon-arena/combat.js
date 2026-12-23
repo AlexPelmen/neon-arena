@@ -191,6 +191,7 @@ function damagePlayer(amount, srcX, srcZ, source = 'contact') {
   if (chance('ignore_damage_chance')) return;
   amount /= Math.max(.000001, stat('defense'));
   hp -= amount;
+  deactivateSlowmo();
   if (factory) factory.floor.turn = 0;
   timeSinceDamage = 0;
   dmgFlash = 0.4;

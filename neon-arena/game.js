@@ -83,7 +83,7 @@ function requestLock() {
 window.addEventListener('keydown', (e) => {
   if (e.target === progressionCheckbox || e.target.closest?.('#pause-audio, #pause-graphics') || rewardDialog.open || state === 'machining' || tutorialFocusBlocksInput(e.code)) return;
   keys[e.code] = true;
-  if (e.code === 'KeyE' && !e.repeat) { deactivateSlowmo(); interact(); }
+  if (e.code === 'KeyE' && !e.repeat) interact();
   if ((finisher || throwBack) && !['Escape', 'KeyM', 'KeyN'].includes(e.code)) return;
   if (factoryLocked() && e.code !== 'Escape') return;
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) tryAirJump(); }
