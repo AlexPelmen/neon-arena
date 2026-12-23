@@ -61,19 +61,19 @@ function updateHud(dt) {
     healthBarEl.classList.toggle('low', low);
     lowhpVigEl.classList.toggle('hidden', !low);
   }
-  // Сердцебиение и падение насыщенности экрана при HP ниже 20%.
+  // Сердцебиение и падение насыщенности экрана при HP ниже 50%.
   const hpRatio = hp / maxHealth();
   const critical = hpRatio < CFG.heartbeatHp / 100;
   if (critical) {
     heartBeatT -= dt;
     if (heartBeatT <= 0) {
       Snd.heartBeat();
-      heartBeatT = .5 + .5 * Math.min(1, hpRatio * 5); // 20% HP — 1 с, 0% — 0.5 с
+      heartBeatT = .5 + .5 * Math.min(1, hpRatio * 2); // 50% HP — 1 с, 0% — 0.5 с
     }
   } else {
     heartBeatT = 0;
   }
-  // Плавная сила лоу-хп эффектов: 0 на 40% HP, максимум на 0%.
+  // Плавная сила лоу-хп эффектов: 0 на 50% HP, максимум на 0%.
   const fx = Math.max(0, Math.min(1, (CFG.fxHp / 100 - hpRatio) / (CFG.fxHp / 100)));
   Snd.setReverb(.35 * fx);
   Snd.setMuffle(fx);
