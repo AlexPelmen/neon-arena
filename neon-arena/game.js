@@ -52,6 +52,7 @@ function pauseGame(pauseMusic = true) {
   state = 'paused';
   if (finisher?.grab) finisher.pausedAt = performance.now();
   keys.KeyE = false;
+  deactivateSlowmo();
   if (factory) factory.floor.turn = 0;
   RobotAudio.stop();
   RoomAudio.stop();
@@ -82,7 +83,7 @@ function requestLock() {
 window.addEventListener('keydown', (e) => {
   if (e.target === progressionCheckbox || e.target.closest?.('#pause-audio, #pause-graphics') || rewardDialog.open || state === 'machining' || tutorialFocusBlocksInput(e.code)) return;
   keys[e.code] = true;
-  if (e.code === 'KeyE' && !e.repeat) interact();
+  if (e.code === 'KeyE' && !e.repeat) { deactivateSlowmo(); interact(); }
   if ((finisher || throwBack) && !['Escape', 'KeyM', 'KeyN'].includes(e.code)) return;
   if (factoryLocked() && e.code !== 'Escape') return;
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) tryAirJump(); }
@@ -108,6 +109,7 @@ window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 window.addEventListener('blur', () => {
   for (const k in keys) keys[k] = false;
   firing = false;
+  deactivateSlowmo();
   if (state === 'playing' && !rewardDialog.open) pauseGame();
 });
 
@@ -121,8 +123,12 @@ document.addEventListener('mousemove', (e) => {
 
 document.addEventListener('mousedown', (e) => {
   if (!rewardDialog.open && e.button === 0 && state === 'playing' && !tutorialFocusBlocksInput()) { firing = true; firedThisPress = false; }
+  else if (e.button === 2 && state === 'playing' && !rewardDialog.open && !tutorialFocusBlocksInput()) activateSlowmo();
 });
-document.addEventListener('mouseup', (e) => { if (e.button === 0) firing = false; });
+document.addEventListener('mouseup', (e) => {
+  if (e.button === 0) firing = false;
+  else if (e.button === 2) deactivateSlowmo();
+});
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 document.addEventListener('wheel', (e) => {
@@ -173,8 +179,9 @@ function onResize() {
 function frame(now) {
   requestAnimationFrame(frame);
   const clockStep = Math.max(0, (now - lastTime) / 1000);
-  const dt = Math.min(clockStep, .05);
+  let dt = Math.min(clockStep, .05);
   lastTime = now;
+  if (slowmoActive && state === 'playing') dt /= SLOWMO_FACTOR;
 
   if (state === 'playing') {
     adaptResolution(dt);
@@ -186,6 +193,7 @@ function frame(now) {
       updateCombat(dt, clockStep);
     }
     if (state === 'playing') RoomAudio.update();
+    updateSlowmo();
     updateHud(dt);
   } else if (state === 'gameover' && deathScene) {
     updateDeathScene(dt);

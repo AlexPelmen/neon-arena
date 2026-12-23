@@ -81,5 +81,5 @@ const weaponSlotEls = Array.prototype.slice.call(document.querySelectorAll('.wea
 const bossHudEl = document.getElementById('boss-hud');
 const bossBarEl = document.getElementById('boss-bar');
 
-const hudCache = { score: -1, wave: -1, enemies: -1, combo: -1, hp: -1, ammo: -1, low: null, boss: -1, sat: -1 };
+const hudCache = { score: -1, wave: -1, enemies: -1, combo: -1, hp: -1, ammo: -1, low: null, boss: -1, sat: -1, slow: false };
 
