@@ -3,6 +3,7 @@
 function buildMachine(kit, shop, index, x, z, w, d) {
   const { box, ball, tube, collider } = kit;
   const { color, skill } = shop;
+  if (skill === 'rush') return buildLatheIsland(kit,shop,index,x,z,w,d);
   const dark = 0x252942, steel = 0x7683a1, edge = 0xb9c6d9;
   const half = Math.PI / 2;
   const size = Math.min(w, d);
@@ -94,7 +95,7 @@ function buildMachine(kit, shop, index, x, z, w, d) {
       }
     }
     return;
-  } else if (skill === 'disc' || skill === 'rush' || skill === 'pull') {
+  } else if (skill === 'disc' || skill === 'pull') {
     base(1.55, steel);
     const alongX = w > d;
     const count = Math.max(1, Math.floor(Math.max(w, d) / 4));
@@ -107,7 +108,7 @@ function buildMachine(kit, shop, index, x, z, w, d) {
         tube(dark, cx, 2.70, cz, 2.84, .075, 2.84);
         for (let j = 0; j < 4; j++) box(color, cx, 2.65, cz, 3, .3, .26, true, 0, j * .785);
       } else {
-        const length = skill === 'rush' ? 3.5 : 1;
+        const length = 1;
         tube(dark, cx, 1.88, cz, 1.64, length, 1.64, false, half);
         tube(color, cx, 1.88, cz, 1.68, .27, 1.68, true, half);
         tube(edge, cx, 1.88, cz, .64, 3.8, .64, false, half);
@@ -119,8 +120,8 @@ function buildMachine(kit, shop, index, x, z, w, d) {
         }
       }
     }
-    if (skill === 'rush') box(steel, x, 2.76, z, w, .08, d);
-    else {
+
+    {
       for (const s of [-1, 1]) {
         box(steel, x + s * (w / 2 - .23), 2.76, z, .46, .08, d);
         box(steel, x, 2.76, z + s * (d / 2 - .23), w, .08, .46);
@@ -134,8 +135,8 @@ function buildMachine(kit, shop, index, x, z, w, d) {
           alongX ? .24 : w, .08, alongX ? d : .24);
       }
     }
-    if (skill === 'rush') box(color, x, 2.69, z, w + .03, .05, d + .03, true);
-    else for (const s of [-1, 1]) {
+
+    for (const s of [-1, 1]) {
       box(color, x + s * (w / 2 - .025), 2.69, z, .075, .05, d, true);
       box(color, x, 2.69, z + s * (d / 2 - .025), w, .05, .075, true);
     }

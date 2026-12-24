@@ -160,3 +160,45 @@ test('slim workshop neon keeps strip lengths, positions and white lighting uncha
   assert.equal(run('JSON.stringify(original.map(x=>x.pos)) === JSON.stringify(thin.map(x=>x.pos))'), true);
   assert.deepEqual(JSON.parse(run('JSON.stringify(thin.map(x=>x.scale))')), [[12,.0312,.0624],[12,.06,.12],[3,.0312,3],[.2028,10,.2028]]);
 });
+
+test('equipment profiles have low-poly bevels on all edges and occasional real chips', () => {
+  const ctx=vm.createContext({THREE});
+  const run=script=>vm.runInContext(script,ctx);
+  for (const name of ['gpuResources','workshopSteel']) run(readSource(name+'.js'));
+  run(`
+    const clean=workshopSteelGeometry('straight','equipment'), chipped=workshopSteelGeometry('notched','equipment');
+    const p=clean.attributes.position, q=chipped.attributes.position;
+    clean.computeBoundingBox(); chipped.computeBoundingBox();
+    const endBeveled=Array.from({length:p.count},(_,i)=>i).every(i=>
+      Math.abs(p.getY(i))!==.5 || Math.abs(p.getX(i))<.48 && Math.abs(p.getZ(i))<.48);
+    const chip=Array.from({length:q.count},(_,i)=>i).some(i=>
+      Math.abs(q.getY(i)-.12)<.00001 && q.getX(i)>-.46 && q.getX(i)<-.40 && q.getZ(i)<-.35);
+  `);
+  assert.equal(run('endBeveled && chip'),true);
+  assert.equal(run("workshopSteelGeometry('straight','equipment') === clean && workshopSteelGeometry('notched','equipment') === chipped"),true);
+  assert.ok(run('p.count/3<=64 && q.count/3<=112 && clean.boundingBox.max.y===.5 && chipped.boundingBox.max.y===.5'));
+});
+test('corner pipe valves reuse a single wheel and fastener batch with four corner collisions', () => {
+  const ctx=vm.createContext({THREE});
+  const run=script=>vm.runInContext(script,ctx);
+  for (const name of ['gpuResources','factoryResources','factoryKit','workshopAtmosphere','latheDressing']) {
+    run(readSource(name+'.js'));
+  }
+  run(`
+    const obstacleMeshes=[], crateAABBs=[];
+    const kit=factoryKit();
+    addLatheCornerPipes(kit,0x52e897);
+    kit.finish();
+    const wheels=kit.root.children.find(o=>o.geometry===latheHandwheelGeometry());
+    const bolts=kit.root.children.find(o=>o.geometry===latheBoltGeometry());
+    let disposed=0;
+    for (const g of [wheels.geometry,bolts.geometry]) {
+      g.addEventListener('dispose',()=>disposed++);
+      disposeOwnedGpuResource(g);
+    }
+  `);
+  assert.equal(run('wheels.isInstancedMesh && wheels.count===4 && wheels.geometry.index.count/3===128'),true);
+  assert.equal(run('bolts.isInstancedMesh && bolts.count===120 && disposed===0'),true);
+  assert.equal(run('crateAABBs.length===4 && crateAABBs.every(c=>c.wall && c.maxY===8.1 && Math.abs(c.minX+c.maxX)/2>27 && Math.abs(c.minZ+c.maxZ)/2>27)'),true);
+  assert.equal(run('kit.root.children.every(o=>!o.isLight)'),true);
+});

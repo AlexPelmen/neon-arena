@@ -11,7 +11,7 @@ function workshop() {
   const ctx = vm.createContext({ THREE, settings: JSON.parse(read('settings.json')) });
   const run = script => vm.runInContext(script, ctx);
   for (const name of ['gpuResources', 'config', 'workshops', 'navigation', 'rewardSettings', 'factoryLights', 'factoryResources', 'factoryKit', 'workshopAtmosphere', 'workshopSteel', 'factoryShell', 'machineModelParts',
-    'machineWorkshopModels', 'machineUtilityModels', 'machineLaboratoryModels', 'machineScenery', 'machinery',
+    'machineWorkshopModels', 'machineUtilityModels', 'machineLaboratoryModels', 'machineScenery', 'latheDressing', 'latheScenery', 'machinery',
     'stations', 'machineCamera', 'stationOperation', 'lathe', 'latheOperation', 'finisher']) {
     run(read(name + '.js'));
   }
@@ -246,4 +246,118 @@ test('Обе руки имеют отдельную геометрию, а ис�
     if (sparkBatch.count !== 5 || sparkBatch.instanceColor.count !== particles.length) throw Error('Буфер искр');
   `, ctx);
   assert.equal(vm.runInContext('hand.geometry.attributes.position.count !== phone.geometry.attributes.position.count', ctx), true);
+});
+
+test('lathe scenery uses the reference bench height and fits each island footprint', () => {
+  const run = workshop();
+  const result = run(`
+    const shop = SHOPS.find(s=>s.skill==='rush');
+    const signatures = new Set();
+    if (LATHE_ISLAND_HEIGHTS[1] !== LATHE_ISLAND_HEIGHTS[3] || LATHE_ISLAND_HEIGHTS[2] !== LATHE_ISLAND_HEIGHTS[3] || LATHE_ISLAND_HEIGHTS[0] <= CFG.eyeHeight || LATHE_ISLAND_HEIGHTS[4] <= CFG.eyeHeight ||
+        latheEquipmentMaterial().color.getHex() !== 0x585973) throw Error('Unrealistic working height or wrong enamelling');
+    function boundsFor(kit) {
+      kit.finish();
+      const bounds = new THREE.Box3();
+      const matrix = new THREE.Matrix4();
+      for (const mesh of kit.root.children) {
+        if (!mesh.isInstancedMesh) continue;
+        mesh.geometry.computeBoundingBox();
+        for (let i=0;i<mesh.count;i++) {
+          mesh.getMatrixAt(i,matrix);
+          bounds.union(mesh.geometry.boundingBox.clone().applyMatrix4(matrix));
+        }
+      }
+      return bounds;
+    }
+    shop.layout.forEach(([x,z,w,d,variant],i)=>{
+      const kit = factoryKit();
+      const height = buildMachine(kit,shop,variant??i,x,z,w,d);
+      if (height !== LATHE_ISLAND_HEIGHTS[(variant??i)%5] || height >= CFG.jumpSpeed**2/(2*CFG.gravity)-.2) throw Error('Invalid jump height');
+      const b = boundsFor(kit);
+      if (b.min.x<x-w/2-.10 || b.max.x>x+w/2+.10 ||
+          b.min.z<z-d/2-.10 || b.max.z>z+d/2+.10 ||
+          b.max.y<height-.02 || b.max.y>height+.21 || b.min.y<-.01) throw Error('Island '+i+' exceeds envelope: '+JSON.stringify(b));
+      if(i<5) signatures.add(kit.root.children.map(m=>m.count).join(','));
+      kit.dispose();
+    });
+    const kit = factoryKit();
+    crateAABBs.length=obstacleMeshes.length=0;
+    factoryShell(kit,{kit,number:10,plan:{shop,mirrorX:1,mirrorZ:1,offset:0}});
+    const originalBounds = shop.layout.every(([x,z,w,d,variant],i)=>crateAABBs.some(b=>
+      b.minX===x-w/2 && b.maxX===x+w/2 && b.minZ===z-d/2 && b.maxZ===z+d/2 && b.maxY===LATHE_ISLAND_HEIGHTS[(variant??i)%5] && !b.wall));
+    kit.dispose();
+    [signatures.size, originalBounds, latheSwarfGeometry().attributes.position.count/3];
+  `);
+  assert.deepEqual(Array.from(result),[5,true,32]);
+});
+
+test('lathe equipment box faces never share overlapping outward planes', () => {
+  const run = workshop();
+  const result = run(`
+    function check(index,w,d,aux=false,height=2.45) {
+      const boxes = [];
+      const kit = {
+        box(color,x,y,z,w,h,d,m,rx=0,ry=0,rz=0) {
+          if (!rx&&!ry&&!rz) boxes.push({c:[x,y,z],s:[w,h,d]});
+        }, tube(){}, customPart(shape,color,x,y,z,w,h,d,m,rx=0,ry=0,rz=0){
+          if (!shape.name.startsWith('Workshop steel:')) return;
+          shape.computeBoundingBox();
+          const matrix = new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),
+            new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz)),new THREE.Vector3(w,h,d));
+          const bounds=shape.boundingBox.clone().applyMatrix4(matrix);
+          boxes.push({c:bounds.getCenter(new THREE.Vector3()).toArray(),s:bounds.getSize(new THREE.Vector3()).toArray()});
+        }
+      };
+      if (aux) buildLatheSupply(kit,0x52e897,index,0,0,w,d,height);
+      else buildLatheIsland(kit,{color:0x52e897},index,0,0,w,d);
+      for (let i=0;i<boxes.length;i++) for (let j=i+1;j<boxes.length;j++) {
+        const a=boxes[i],b=boxes[j];
+        for (let axis=0;axis<3;axis++) for (const dir of [-1,1]) {
+          if (Math.abs(a.c[axis]+dir*a.s[axis]/2-b.c[axis]-dir*b.s[axis]/2)>1e-5) continue;
+          const overlap=[0,1,2].filter(v=>v!==axis).every(v=>
+            Math.min(a.c[v]+a.s[v]/2,b.c[v]+b.s[v]/2)-Math.max(a.c[v]-a.s[v]/2,b.c[v]-b.s[v]/2)>.001);
+          if (overlap) throw Error('Coplanar outward faces in '+index+': '+i+' '+j);
+        }
+      }
+      return boxes.length;
+    }
+    const shop=SHOPS.find(s=>s.skill==='rush');
+    shop.layout.reduce((sum,[x,z,w,d,variant],i)=>sum+check(variant??i,w,d),0)+check(0,3,3,true,1.65)+check(1,3,3,true,1.42);
+  `);
+  assert.ok(result>100);
+});
+test('expanded lathe layout keeps combat corridors and tutorial positions clear in every mirror', () => {
+  const run = workshop();
+  const result = run(`
+    const shop=SHOPS.find(s=>s.skill==='rush');
+    let combinations=0, minDebris=Infinity;
+    for (const mirrorX of [-1,1]) for (const mirrorZ of [-1,1]) for (const offset of [-1.5,0,1.5]) {
+      const kit=factoryKit();
+      crateAABBs.length=obstacleMeshes.length=0;
+      const floor={kit,number:10,plan:{shop,mirrorX,mirrorZ,offset}};
+      factoryShell(kit,floor);
+      const islands=crateAABBs.filter(c=>!c.wall);
+      if (islands.length!==shop.layout.length+4) throw Error('Unexpected debris collider or missing island');
+      for (let i=0;i<islands.length;i++) for (let j=i+1;j<islands.length;j++) {
+        const a=islands[i],b=islands[j];
+        if(Math.min(a.maxX,b.maxX)-Math.max(a.minX,b.minX)>.01 &&
+           Math.min(a.maxZ,b.maxZ)-Math.max(a.minZ,b.minZ)>.01) throw Error('Overlapping equipment '+i+' '+j);
+      }
+      for (const [x,z] of [[3,21],[3,16],[1.4,25],[3,25],[4.6,25]]) {
+        if (islands.some(c=>Math.hypot(x-clamp(x,c.minX,c.maxX),z-clamp(z,c.minZ,c.maxZ))<1.0))
+          throw Error('Blocked tutorial position');
+      }
+      const nav=factoryNavigation();
+      for (const radius of [.65,.85,1.5,2.6]) {
+        if (!nav.route({x:3,y:0,z:26},{x:0,y:0,z:-26},radius)) throw Error('No route to exit for '+radius);
+      }
+      minDebris=Math.min(minDebris,floor.debrisCount);
+      kit.dispose(); combinations++;
+    }
+    [shop.layout.length,combinations,minDebris,latheBoltGeometry().index.count/3];
+  `);
+  assert.equal(result[0],14);
+  assert.equal(result[1],12);
+  assert.ok(result[2]>=24 && result[2]<=36);
+  assert.equal(result[3],24);
 });

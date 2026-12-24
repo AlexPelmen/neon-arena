@@ -40,11 +40,11 @@ function factoryShell(kit, floor) {
   }
   factoryPerimeter(kit, floor, metal);
   if (shop.skill === 'bounce') floor.restSeats = [];
-  shop.layout.forEach(([px, pz, w, d], i) => {
+  shop.layout.forEach(([px, pz, w, d, variant], i) => {
     const x = px * mirrorX + offset, z = pz * mirrorZ;
     const height = floor.restSeats
       ? restFurniture(kit, i, x, z, w, d, floor.restSeats)
-      : buildMachine(kit, shop, i, x, z, w, d);
+      : buildMachine(kit, shop, variant ?? i, x, z, w, d);
     if (height) collider(x, z, w, d, height, height > 4);
   });
   if (floor.number === 10) floor.lathe = buildLathe(kit);
@@ -52,12 +52,19 @@ function factoryShell(kit, floor) {
   for (const s of [-1, 1]) {
     for (const t of [-1, 1]) {
       const x = s * 10, z = t * 21;
-      const h = s === t ? 2.45 : 2.7;
-      box(0x536079, x, h / 2, z, 3, h, 3);
-      box(neon, x, h - .11, z, 3.04, .055, 3.04, true);
-      box(beam, x, h - .025, z, 2.7, .07, 2.7);
+      const h = office ? (s === t ? 1.65 : 1.42) : (s === t ? 2.45 : 2.7);
+      if (office) buildLatheSupply(kit, neon, s === t ? 0 : 1, x, z, 3, 3, h);
+      else {
+        box(0x536079, x, h / 2, z, 3, h, 3);
+        box(neon, x, h - .11, z, 3.04, .055, 3.04, true);
+        box(beam, x, h - .025, z, 2.7, .07, 2.7);
+      }
       collider(x, z, 3, 3, h, false);
     }
+  }
+  if (office) {
+    addLatheCornerPipes(kit, neon);
+    floor.debrisCount = addLatheFloorDressing(kit, floor.plan);
   }
   const light = floor.lathe
     ? new THREE.PointLight(0xd0f4ee, .3, 17)
@@ -65,8 +72,8 @@ function factoryShell(kit, floor) {
   light.position.set(0, floor.lathe ? 4.6 : 6, floor.lathe ? 3.4 : 0);
   root.add(light);
   if (floor.lathe) {
-    addCeilingLights(kit, scene);
-    floor.lathe.spotlight = addStationSpotlight(kit, neon, 0, 0);
+    floor.lathe.spotlight = addStationSpotlight(kit, neon, 0, 0, false);
+    addCeilingLights(kit, scene, floor.lathe.spotlight);
     floor.lightBeams = addWorkshopLightBeams(kit);
   }
   root.add(new THREE.HemisphereLight(0x8c9fde, 0x180929, .14));

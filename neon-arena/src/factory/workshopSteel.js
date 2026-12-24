@@ -8,13 +8,17 @@ function workshopSteelGeometry(profile = 'straight', detail = 'standard') {
   const key = profile + ':' + detail;
   if (workshopSteelProfiles.has(key)) return workshopSteelProfiles.get(key);
   if (detail === 'panel') return workshopBatteryPanelGeometry(key);
-  const c = .445;
+  const equipment = detail === 'equipment', c = equipment ? .47 : .445;
   const corners = [[-.5,-c],[-.5,c],[-c,.5],[c,.5],[.5,c],[.5,-c],[c,-.5],[-c,-.5]];
   const rings = profile === 'bent'
     ? [[-.5,0,0],[-.14,-.10,.10],[.17,-.24,.28],[.5,0,0]]
     : profile === 'notched'
       ? [[-.5,0,0],[.09,0,0],[.12,0,0,1],[.15,0,0],[.5,0,0]]
       : [[-.5,0,0],[.5,0,0]];
+  if (equipment) {
+    rings.splice(1,0,[-.47,0,0]);
+    rings.splice(rings.length-1,0,[.47,0,0]);
+  }
   const heights = rings.map(ring => ring[0]);
   const vertices = [], indices = [];
   for (const [y, dx, dz, notch] of rings) {
@@ -22,7 +26,11 @@ function workshopSteelGeometry(profile = 'straight', detail = 'standard') {
       let [x,z] = corners[i];
       // A small V-shaped chip spans just three percent of the length
       // on either side of one ring. Other corners stay in alignment.
-      if (notch && (i === 0 || i === 7)) { x += .23; z += .18; }
+      if (notch && (i === 0 || i === 7)) {
+        x += equipment ? .055 : .23;
+        z += equipment ? .075 : .18;
+      }
+      if (equipment && Math.abs(y) === .5) { x *= .94; z *= .94; }
       vertices.push(x + dx, y, z + dz);
     }
   }
