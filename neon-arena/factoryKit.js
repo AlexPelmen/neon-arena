@@ -201,7 +201,10 @@ function factoryShell(kit, floor) {
     : new THREE.PointLight(neon, .22, 38);
   light.position.set(0, floor.lathe ? 4.6 : 6, floor.lathe ? 3.4 : 0);
   root.add(light);
-  if (floor.lathe) addCeilingLights(kit, scene);
+  if (floor.lathe) {
+    addCeilingLights(kit, scene);
+    floor.lathe.spotlight = addStationSpotlight(kit, neon, 0, 0);
+  }
   root.add(new THREE.HemisphereLight(0x8c9fde, 0x180929, .14));
 }
 

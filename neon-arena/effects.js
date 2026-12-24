@@ -126,10 +126,12 @@ function updateTracers(dt) {
   }
 }
 
-let battleAssetsPrepared = false;
+const preparedBattleLightKeys = new Set();
 
 function prepareBattleAssets() {
-  if (battleAssetsPrepared) return false;
+  // Light counts affect shaders of the hands, machines and combat effects.
+  const key = remainsProgramKey(0);
+  if (preparedBattleLightKeys.has(key)) return false;
   const preview = createWarmupScene();
   const view = new THREE.PerspectiveCamera(70, 1, .1, 20);
   let index = 0;
@@ -184,6 +186,6 @@ function prepareBattleAssets() {
       parent.add(sparkBatch);
     }
   }
-  battleAssetsPrepared = true;
+  preparedBattleLightKeys.add(key);
   return true;
 }

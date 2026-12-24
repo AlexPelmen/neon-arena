@@ -69,7 +69,7 @@ function updateMission(f) {
   const reward = atExit || state !== 'playing' ? null : rewardTarget(f);
   if (reward) prompt = (reward.blocked ? '' : '[E] ') + reward.label;
   else if (f.trial && !atExit) objective = 'Испытание · ' + f.trial.remaining;
-  if (atLathe) prompt = '[E] Выточить оружие';
+  if (atLathe) prompt = stationCombatActive(f) ? 'Заверши бой' : '[E] Выточить оружие';
   label(ui.use, prompt);
   ui.use.style.setProperty('--progress', f.turn * 10 + '%');
   label(ui.objective, objective);

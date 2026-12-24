@@ -24,10 +24,24 @@ const REWARD_MACHINE_SIZES = {
   maintenance: { w: 7.2, d: 3.4, h: 3.75 },
 };
 
+// Keep machine paint legible even when the light mostly strikes its top.
+ // Emission follows the actual surface color, including each instance's tint.
+function makeStationSurfaceMaterial(options = {}) {
+  const material = new THREE.MeshPhongMaterial({
+    color: 0xffffff, specular: 0x333b43, shininess: 28, flatShading: true,
+    emissive: 0x333333, ...options,
+  });
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n totalEmissiveRadiance *= diffuseColor.rgb;'
+    );
+  };
+  return material;
+}
+
 // Все детали используют общие инстансированные меши цеха.
-function machineModelParts(kit, x, z, accent, scale = 1, material = new THREE.MeshPhongMaterial({
-    color: 0xffffff, specular: 0x444c57, shininess: 28, flatShading: true,
-  }), motions = []) {
+function machineModelParts(kit, x, z, accent, scale = 1, material = makeStationSurfaceMaterial(), motions = []) {
   const height = y => .42 + (y - .42) * scale;
   function local(shape) {
     return (color, u, y, v, w, h, d, glow = false, rx = 0, ry = 0, rz = 0) =>

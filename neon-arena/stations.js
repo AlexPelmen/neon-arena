@@ -1,6 +1,12 @@
 'use strict';
 
-const REWARD_STATION_REACH = 6.9;
+const REWARD_STATION_REACH = 3.45;
+
+function stationCombatActive(f) {
+  const lesson = f.phase === 'search' && !!f.tutorial;
+  return (!lesson && enemies.length > 0) || toSpawn > 0 || waveActive || !!f.trial ||
+    ((f.phase === 'defence' || f.phase === 'ready') && wave < factoryWavePlan(f).count);
+}
 
 function stationSite(w, d) {
   // Вокруг крупного станка оставляем место для подхода и проходов цеха.
@@ -43,7 +49,8 @@ function addRewardStation(floor) {
   collider(x, z, w, d, h, h > 4);
   const bounds = new THREE.Box3(new THREE.Vector3(x - w / 2, 0, z - d / 2),
     new THREE.Vector3(x + w / 2, h, z + d / 2));
-  floor.station = { key, x, z, data, bounds, markerY, lamp, motions, used: false, active: 0 };
+  const spotlight = addStationSpotlight(floor.kit, paint, x, z);
+  floor.station = { key, x, z, data, bounds, markerY, lamp, spotlight, motions, used: false, active: 0 };
 }
 
 function stationInSight(s, distance, x, z) {
@@ -70,7 +77,7 @@ function rewardTarget(f) {
   const x = clamp(player.x, min.x, max.x), z = clamp(player.z, min.z, max.z);
   const distance = Math.hypot(x - player.x, z - player.z);
   if (!stationInSight(station, distance, x, z)) return;
-  const unavailable = !empty ? 'Заверши бой' :
+  const unavailable = stationCombatActive(f) ? 'Заверши бой' :
     f.plan.shop.key === 'stamping' && !weaponAvailable(weaponIdx) ? 'Нет оружия' : '';
   return { station, label: unavailable || station.data.label, blocked: !!unavailable || distance > REWARD_STATION_REACH };
 }

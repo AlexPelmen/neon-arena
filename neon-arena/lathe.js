@@ -1,6 +1,10 @@
 'use strict';
 
-function buildLathe({ root, box, tube, sign, collider }) {
+function buildLathe({ root, box: addBox, tube: addTube, sign, collider }) {
+  const surface = makeStationSurfaceMaterial();
+  const part = add => (color, x, y, z, w, h, d, glow = false, ...rotation) =>
+    add(color, x, y, z, w, h, d, glow || surface, ...rotation);
+  const box = part(addBox), tube = part(addTube);
   const base = 0x263336, panel = 0x426b5f, trim = 0x283e40;
   const steel = 0xa2b4bc, darkSteel = 0x627780, chrome = 0xd7e5ec;
   const amber = 0xffc553, green = 0x65efad, black = 0x142125;
@@ -16,7 +20,7 @@ function buildLathe({ root, box, tube, sign, collider }) {
   root.add(spindle, carriage);
   const metals = new Map();
   function movingPart(group, geometry, color, x, y, z, rx = 0, rz = 0) {
-    if (!metals.has(color)) metals.set(color, new THREE.MeshPhongMaterial({ color, shininess: 35 }));
+    if (!metals.has(color)) metals.set(color, makeStationSurfaceMaterial({ color, shininess: 35, flatShading: false }));
     const part = new THREE.Mesh(geometry, metals.get(color));
     part.position.set(x, y, z);
     part.rotation.set(rx, 0, rz);

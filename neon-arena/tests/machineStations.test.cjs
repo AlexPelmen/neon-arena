@@ -29,7 +29,9 @@ function workshop() {
     let factory, state = 'playing', weaponIdx = 0, firing = false, accept, received;
     const guns = [{ visible: true }], gripHand = new THREE.Object3D();
     const Snd = { tone() {}, init() {}, latheCycle() {} }, RobotAudio = { stop() {} }, RoomAudio = RobotAudio;
-    const progressionEnabled = true, dashT = 0, throwBack = null, toSpawn = 0;
+    const progressionEnabled = true, dashT = 0, throwBack = null;
+    let toSpawn = 0, waveActive = false, wave = 0;
+    function factoryWavePlan() { return { count: 3 }; }
     const mags = [], reserves = [];
     const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
     function paintFactorySign() {}
@@ -69,9 +71,19 @@ test('У большой печи доступна награда с любой �
   for (const [x, z] of [['min.x - 1', 's.z'], ['max.x + 1', 's.z'], ['s.x', 'min.z - 1'], ['s.x', 'max.z + 1']]) {
     assert.equal(run(`approach(${x}, ${z})?.blocked`), false);
   }
-  assert.equal(run('approach(s.x, max.z + 5)?.blocked'), false);
-  assert.equal(run('approach(s.x, max.z + 6.91)?.blocked'), true);
-  assert.equal(run('camera.lookAt(s.x, CFG.eyeHeight, max.z + 9); camera.updateMatrixWorld(true); rewardTarget(floor)'), undefined);
+  assert.equal(run('approach(s.x, max.z + 3.44)?.blocked'), false);
+  assert.equal(run('approach(s.x, max.z + 3.46)?.blocked'), true);
+  assert.equal(run('s.spotlight.isSpotLight && s.spotlight.parent === kit.root && !s.spotlight.castShadow'), true);
+  assert.equal(run('s.spotlight.target.position.x === s.x && s.spotlight.target.position.z === s.z && s.spotlight.intensity === 3.2'), true);
+  assert.equal(run('enemies.push({}); approach(s.x, max.z + 1)?.blocked'), true);
+  assert.equal(run('enemies.pop(); toSpawn = 1; rewardTarget(floor)?.blocked'), true);
+  assert.equal(run('toSpawn = 0; waveActive = true; rewardTarget(floor)?.blocked'), true);
+  assert.equal(run("waveActive = false; floor.phase = 'defence'; rewardTarget(floor)?.blocked"), true);
+  assert.equal(run("floor.phase = 'ready'; wave = 2; rewardTarget(floor)?.blocked"), true);
+  assert.equal(run('wave = 3; rewardTarget(floor)?.blocked'), false);
+  assert.equal(run("floor.phase = 'defence'; rewardTarget(floor)?.blocked"), false);
+  run("floor.phase = 'search'");
+  assert.equal(run('approach(s.x, max.z + 3); camera.lookAt(s.x, CFG.eyeHeight, max.z + 9); camera.updateMatrixWorld(true); rewardTarget(floor)'), undefined);
   run('kit.collider(s.x, max.z + .6, 1, .2, 3)');
   assert.equal(run('approach(s.x, max.z + 1)'), undefined);
 });
@@ -149,16 +161,21 @@ test('Токарный станок ждёт выбор оружия и корр
     }
     // Проверяем расстояние от корпуса, включая подход с противоположной стороны от пульта.
     const { min, max } = lathe.bounds;
-    for (const distance of [.75, 5, 7.19]) {
+    for (const distance of [.75, 2.5, 3.59]) {
       for (const [x, z] of [[min.x - distance, .05], [max.x + distance, .05], [0, min.z - distance], [0, max.z + distance]]) {
         if (!from(x, z)) throw Error('Нет доступа к токарному станку: ' + x + ', ' + z);
       }
     }
-    if (from(0, min.z - 7.21)) throw Error('Токарный станок доступен за пределами радиуса');
+    if (from(0, min.z - 3.61)) throw Error('Токарный станок доступен за пределами радиуса');
     const block = kit.collider(0, min.z - 2, 1, .2, 3);
-    if (from(0, min.z - 4)) throw Error('Станок доступен через препятствие');
+    if (from(0, min.z - 3)) throw Error('Станок доступен через препятствие');
     block(false);
-    from(0, min.z - 5);
+    from(0, min.z - 3);
+    if (!lathe.spotlight.isSpotLight || lathe.spotlight.castShadow || lathe.spotlight.target.position.y !== 1.6) throw Error('Нет прожектора станка');
+    enemies.push({}); if (tryOpenLathe()) throw Error('Станок доступен во время боя');
+    floor.phase = 'search'; floor.tutorial = { step: 'shoot' }; if (stationCombatActive(floor)) throw Error('Учебный робот блокирует станок');
+    waveActive = true; if (!stationCombatActive(floor)) throw Error('Волна не блокирует станок'); waveActive = false; floor.tutorial = null; enemies.pop();
+    toSpawn = 1; if (tryOpenLathe()) throw Error('Станок доступен перед спавном'); toSpawn = 0;
     camera.lookAt(lathe.control);
     const initial = camera.position.clone();
     function openLathe() {

@@ -53,3 +53,15 @@ function addCeilingLights(kit, scene) {
     },
   };
 }
+// A fixed accent above each interactable machine, never removed during use.
+function addStationSpotlight(kit, color, x, z) {
+  const tint = new THREE.Color(color).lerp(new THREE.Color(0xffffff), .45);
+  const light = new THREE.SpotLight(tint, 3.2, 20, 1.15, .4, 1);
+  light.position.set(x, 7.05, z + 1.5);
+  light.target.position.set(x, 1.6, z);
+  light.castShadow = false;
+  kit.root.add(light, light.target);
+  kit.tube(0x2a3440, x, 7.36, z + 1.5, .1, .52, .1);
+  kit.ball(tint.getHex(), x, 7.05, z + 1.5, .38, .25, .38, true);
+  return light;
+}

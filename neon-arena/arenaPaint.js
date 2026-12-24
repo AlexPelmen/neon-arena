@@ -76,7 +76,7 @@ function makeFloorMaterial(divisions) {
   }
 
   return new THREE.MeshPhongMaterial({
-    color: 0xb6b8bf, specular: 0x21182c, shininess: 16,
+    color: 0xb6b8bf, specular: 0x09060c, shininess: 16,
     map: paint(false), normalMap: paint(true), normalMapType: THREE.ObjectSpaceNormalMap,
   });
 }
