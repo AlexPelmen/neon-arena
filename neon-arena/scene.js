@@ -55,6 +55,13 @@ function initThree() {
   camera.rotation.order = 'YXZ';
   scene.add(camera);
 
+  // Постоянный налобный фонарь не исчезает при скрытии или смене оружия.
+  // Состав источников света остаётся неизменным при работе станков и добиваниях.
+  const headlamp = new THREE.SpotLight(0xe4f6ff, 2.2, 30, .8, .7, 1);
+  headlamp.position.set(0, .12, -.05);
+  headlamp.target.position.set(0, .12, -12);
+  camera.add(headlamp, headlamp.target);
+
   renderer = new THREE.WebGLRenderer({ antialias: true });
   // Вместо карт теней используем дешёвые контактные градиенты в arenaPaint.js.
   renderer.shadowMap.enabled = false;

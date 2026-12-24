@@ -149,3 +149,38 @@ test('Дверь лифта открывается после завершени
   assert.equal(run('floor.phase'), 'arrival');
   assert.equal(run('floor.entry.open'), 1);
 });
+
+test('camera headlamp stays in the scene when the held gun is hidden or swapped', () => {
+  const mockTHREE = { ...THREE, ShaderChunk: { ...THREE.ShaderChunk },
+    WebGLRenderer: class {
+      constructor() { this.shadowMap = {}; this.domElement = { style: {} }; }
+      setDrawingBufferSize() {}
+    }
+  };
+  const context = vm.createContext({ THREE: mockTHREE, window: { innerWidth: 1280, innerHeight: 720 } });
+  const run = script => vm.runInContext(script, context);
+  run(`
+    const container = { appendChild() {} };
+    const WEAPONS = [0xff1122, 0x11ff22, 0x2211ff, 0xffaa11].map(color => ({ color }));
+    let weaponIdx = 0, state = 'playing', muzzleFlashT = 0;
+    function weaponAvailable() { return true; }
+    function makeGunModel() { return new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()); }
+    function paintedSurface() { return new THREE.Texture(); }
+    function visibleSpots() {
+      const lights = [];
+      scene.traverseVisible(o => { if (o.isSpotLight) lights.push(o); });
+      return lights;
+    }
+  `);
+  load(context, 'scene');
+  load(context, 'guns');
+  run('updateGunDisplay = () => {}; initThree(); buildGun(); const lamp = visibleSpots()[0]');
+  assert.equal(run('visibleSpots().length'), 1);
+  assert.equal(run('lamp.parent === camera && lamp.target.parent === camera && !lamp.castShadow'), true);
+  assert.equal(run('guns.every(g => !g.children.some(o => o.isSpotLight))'), true);
+
+  run('guns[weaponIdx].visible = false');
+  assert.equal(run('visibleSpots().length === 1 && visibleSpots()[0] === lamp'), true);
+  run("state = 'machining'; applyGunVisual(); state = 'playing'; weaponIdx = 1; applyGunVisual()");
+  assert.equal(run('visibleSpots().length === 1 && visibleSpots()[0] === lamp && lamp.intensity > 0'), true);
+});
