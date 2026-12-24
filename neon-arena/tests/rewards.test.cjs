@@ -136,7 +136,7 @@ test('Без прокачки нет станков, предметов босс
   run(`
     let offered = 0;
     const Snd = { tone() {} };
-    function offerTrait() { offered++; }
+    function showTraitRoll() { offered++; return true; }
     function loadWorkshop() { return {}; }
     const closingFloor = () => ({ phase: 'closing', time: 0, exit: { setOpen() {} } });
     let floor = closingFloor();

@@ -135,16 +135,29 @@ function tickTransit(f, dt, enemiesPrepared = true) {
   if (f.phase === 'closing') {
     f.exit.setOpen(1 - f.time * 2);
     if (f.time < .55) return;
-    if (progressionEnabled && !f.offered) {
-      f.offered = true;
-      offerTrait();
+    if (!f.offerChecked) {
+      f.offerChecked = true;
+      f.traitRoll = progressionEnabled && showTraitRoll();
+      if (f.traitRoll) return;
+    }
+    // Leave a full browser frame for the modal to paint before building the room.
+    if (f.traitRoll && !f.traitRollPainted) {
+      f.traitRollPainted = true;
       return;
     }
     factory.index++;
     const next = loadWorkshop(true);
+    next.pendingTrait = !!f.traitRoll;
     next.phase = 'ride';
     next.time = 0;
     Snd.tone('triangle', 75, 38, 2, .28);
+    return;
+  }
+  if (f.pendingTrait) {
+    f.time = Math.min(f.time, 1.65);
+    if (!enemiesPrepared) return;
+    f.pendingTrait = false;
+    if (!offerTrait()) revealReward(null, 'trait', 'Талантов не осталось');
     return;
   }
   if (rewardDialog.open) { f.time = Math.min(f.time, 1.65); return; }

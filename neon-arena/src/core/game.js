@@ -258,6 +258,12 @@ function frame(now) {
   }
   updatePhone(dt);
   if (!guns[weaponIdx].visible) muzzleLight.intensity = 0;
+  // The opaque dice modal covers the canvas. Only actual warmup passes
+  // are needed until the talent is ready; avoid redundant game/post renders.
+  if (rewardDialog.open && rewardDialog.classList.contains('trait-roll')) {
+    PerformanceHud.update(now, false, 0);
+    return;
+  }
   const drawCalls = GraphicsSettings.render(now);
   PerformanceHud.update(now, state === 'playing', drawCalls);
 }

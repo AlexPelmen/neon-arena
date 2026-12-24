@@ -50,6 +50,7 @@ function renderCard(card) {
 }
 
 function showReward(title, info, card) {
+  rewardDialog.classList.remove('trait-roll');
   document.getElementById('reward-title').textContent = title;
   document.getElementById('reward-info').textContent = info;
   rewardActions.replaceChildren();
@@ -66,6 +67,7 @@ function showReward(title, info, card) {
 
 function closeReward(lock = true) {
   if (!rewardDialog.open) return;
+  rewardDialog.classList.remove('trait-roll');
   rewardDialog.close();
   if (lock && (state === 'playing' || state === 'machining')) requestLock();
 }
@@ -97,7 +99,7 @@ function revealReward(card, kind, title) {
 
 function offerChoice(pool, kind, title, info, after, previous) {
   const card = pickReward(pool, previous);
-  if (!card) return;
+  if (!card) return false;
   const item = kind === 'item';
   showReward(title, item ? title + ' носил в кармане «' + card.name + '».' : info, card);
   rewardButton(item ? 'Забрать' : 'Принять', () => acceptReward(card, kind, after));
@@ -105,10 +107,34 @@ function offerChoice(pool, kind, title, info, after, previous) {
     const label = item ? 'Выкинуть' : kind === 'trait' ? 'Отказаться' : 'Переделать!';
     rewardButton(label, () => offerChoice(pool, kind, title, info, after, card), true);
   }
+  return true;
+}
+
+function traitPool() {
+  return catalog.traits.filter(c => !c.acquisition);
+}
+
+function showTraitRoll() {
+  if (!traitPool().some(c => !progress.seen.has(c.id))) return false;
+  showReward('Бросок судьбы', 'Подготовка следующего цеха…');
+  rewardDialog.classList.add('trait-roll');
+  const stage = document.createElement('div');
+  stage.className = 'trait-roll-stage';
+  stage.setAttribute('aria-hidden', 'true');
+  const die = document.createElement('div');
+  die.className = 'trait-die';
+  for (let i = 0; i < 6; i++) {
+    const face = document.createElement('span');
+    face.className = 'trait-face';
+    die.append(face);
+  }
+  stage.append(die);
+  rewardBody.append(stage);
+  return true;
 }
 
 function offerTrait() {
-  offerChoice(catalog.traits.filter(c => !c.acquisition), 'trait', 'Было сложно, но Артём справился',
+  return offerChoice(traitPool(), 'trait', 'Было сложно, но Артём справился',
     'Роботяги теперь будут называть его…');
 }
 
