@@ -5,8 +5,9 @@
 const WORKSHOP_AMBIENT_REDUCE = .3;
 let ceilingLampResources;
 
-function addCeilingLights(kit, scene, accent = null) {
+function addCeilingLights(kit, scene, accent = null, roomColor = null) {
   const lights = [];
+  const tint = roomColor == null ? 0xd8fff2 : new THREE.Color(roomColor).lerp(new THREE.Color(0xffffff),.36);
   // Сетка 3×4 вдали от офиса (z ≈ 30+), y ≈ 7 — под потолком цеха.
   // Широкий конус (.85) захватывает большую площадь, лучи перекрываются.
   const lamps = [];
@@ -14,7 +15,7 @@ function addCeilingLights(kit, scene, accent = null) {
     for (const z of [-20, -7, 7, 20]) lamps.push([x, z]);
   }
   for (const [x, z] of lamps) {
-    const light = new THREE.SpotLight(0xd8fff2, 3.4, 30, .9, .5, 1);
+    const light = new THREE.SpotLight(tint, roomColor == null ? 3.4 : 1.85, 30, .9, .5, 1);
     light.position.set(x, 7.05, z);
     light.target.position.set(x, 0, z);
     // Контактные тени роботов рисуются общей градиентной геометрией.

@@ -11,7 +11,7 @@ function workshop() {
   const ctx = vm.createContext({ THREE, settings: JSON.parse(read('settings.json')) });
   const run = script => vm.runInContext(script, ctx);
   for (const name of ['gpuResources', 'config', 'workshops', 'navigation', 'rewardSettings', 'factoryLights', 'factoryResources', 'factoryKit', 'workshopAtmosphere', 'workshopSteel', 'factoryShell', 'machineModelParts',
-    'machineWorkshopModels', 'machineUtilityModels', 'machineLaboratoryModels', 'machineScenery', 'latheDressing', 'lathePartitions', 'latheScenery', 'machinery',
+    'machineWorkshopModels', 'machineUtilityModels', 'machineLaboratoryModels', 'machineScenery', 'latheDressing', 'lathePartitions', 'latheScenery', 'machinery', 'workshopPropKit', 'workshopThemedFurniture', 'workshopDressing', 'factoryRooms', 'sofaModel',
     'stations', 'machineCamera', 'stationOperation', 'lathe', 'latheOperation', 'finisher']) {
     run(read(name + '.js'));
   }
@@ -365,4 +365,58 @@ test('expanded lathe layout keeps combat corridors and tutorial positions clear 
   assert.equal(result[1],12);
   assert.ok(result[2]>=24 && result[2]<=36);
   assert.equal(result[3],24);
+});
+
+// All playable and currently unconfigured shop types share the same cheap
+// lighting and dressing. Their original station sites and portal routes survive.
+test('every workshop has themed furniture, fixed color lights and clear navigation in mirrored layouts', () => {
+  const run=workshop();
+  const result=run(`
+    let checked=0,minFurniture=Infinity,minPartitions=Infinity;
+    for(const shop of SHOPS.filter(s=>s.skill!=='rush')){
+      shop.key=shopKeys[shop.skill];
+      for(const mirrorX of [-1,1]) for(const mirrorZ of [-1,1]) for(const offset of [-1.5,0,1.5]){
+        crateAABBs.length=obstacleMeshes.length=0;
+        const kit=factoryKit({color:shop.color,scale:.52});
+        const floor={kit,number:5,plan:{shop,mirrorX,mirrorZ,offset}};
+        factoryShell(kit,floor);
+        addRewardStation(floor);
+        if(REWARD_MACHINE_SIZES[shop.key]&&!floor.station)throw Error(shop.skill+': lost reward station');
+        const old=crateAABBs.slice();
+        dressOtherWorkshop(floor);
+        finishOtherWorkshopLighting(floor);
+        const newBounds=crateAABBs.slice(old.length);
+        const gap=(a,b)=>(a.dressingOwner==null||a.dressingOwner!==b.dressingOwner) && Math.min(a.maxX,b.maxX)-Math.max(a.minX,b.minX)>.01 &&
+          Math.min(a.maxZ,b.maxZ)-Math.max(a.minZ,b.minZ)>.01;
+        if(newBounds.some((a,i)=>old.some(b=>gap(a,b))||newBounds.slice(i+1).some(b=>gap(a,b))))
+          throw Error(shop.skill+': overlapping decoration');
+        const furniture=floor.themeFurniture;
+        if(furniture.length<5||new Set(furniture.map(f=>f.kind)).size<4)throw Error(shop.skill+': not enough variation '+furniture.length);
+        minFurniture=Math.min(minFurniture,furniture.length);
+        if(shop.skill!=='bounce')minPartitions=Math.min(minPartitions,floor.partitionCount);
+        const lights=kit.root.children.filter(o=>o.isSpotLight);
+        const expected=new THREE.Color(shop.color).lerp(new THREE.Color(0xffffff),.36);
+        if(lights.length!==13||lights.some(l=>l.castShadow)||floor.lightBeams.count!==13||
+          lights.filter(l=>l.color.equals(expected)).length!==12)throw Error(shop.skill+': light configuration');
+        if(crateAABBs.some(c=>c.minX<.5&&c.maxX>-.5&&
+           (c.minZ<26&&c.maxZ>25||c.minZ<-25&&c.maxZ>-26)))throw Error(shop.skill+': blocked portal lane');
+        const nav=factoryNavigation();
+        for(const radius of [.65,2.6]){
+          if(!nav.route({x:0,y:0,z:26},{x:0,y:0,z:-26},radius))
+            throw Error(shop.skill+': route blocked at '+radius);
+        }
+        if(floor.station){
+          const c=crateAABBs.find(c=>c.rewardApproach);
+          for(const [x,z] of [[c.minX-3.3,floor.station.z],[c.maxX+3.3,floor.station.z],[floor.station.x,c.minZ-3.3],[floor.station.x,c.maxZ+3.3]]){
+            if(newBounds.some(b=>x>=b.minX&&x<=b.maxX&&z>=b.minZ&&z<=b.maxZ))throw Error(shop.skill+': station blocked');
+          }
+        }
+        kit.dispose();checked++;
+      }
+    }
+    [checked,minFurniture,minPartitions];
+  `);
+  assert.equal(result[0],228);
+  assert.ok(result[1]>=5);
+  assert.ok(result[2]>=1);
 });

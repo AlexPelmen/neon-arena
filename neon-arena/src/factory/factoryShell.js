@@ -4,11 +4,13 @@ function factoryShell(kit, floor) {
   const { shop, mirrorX, mirrorZ, offset } = floor.plan;
   const { box, collider, sign, root } = kit;
   const neon = shop.color;
-  const wall = 0x45496a;
-  const beam = 0x232844;
+  const rest = shop.skill === 'bounce';
+  const wall = rest ? 0x63445f : 0x45496a;
+  const beam = rest ? 0x40263f : 0x232844;
   const office = floor.number === 10;
-  const plaster = office ? workshopPlasterMaterial() : false;
-  const metal = office ? workshopPaintedMetalMaterial() : false;
+  const plaster = workshopPlasterMaterial();
+  const metal = workshopPaintedMetalMaterial();
+  floor.coloredWorkshop = !office;
   box(beam, 0, 8.3, 0, 60, .4, 60);
   for (const s of [-1, 1]) {
     const gap = office && s === 1 ? 3 : 0;
@@ -39,26 +41,22 @@ function factoryShell(kit, floor) {
     }
   }
   factoryPerimeter(kit, floor, metal);
-  if (shop.skill === 'bounce') floor.restSeats = [];
+  if (rest) floor.restSeats = [];
+  const machineKit = office || rest ? kit : themedMachineKit(kit,shop);
   shop.layout.forEach(([px, pz, w, d, variant], i) => {
     const x = px * mirrorX + offset, z = pz * mirrorZ;
     const height = floor.restSeats
       ? restFurniture(kit, i, x, z, w, d, floor.restSeats)
-      : buildMachine(kit, shop, variant ?? i, x, z, w, d);
+      : buildMachine(machineKit, shop, variant ?? i, x, z, w, d);
     if (height) collider(x, z, w, d, height, height > 4);
   });
   if (floor.number === 10) floor.lathe = buildLathe(kit);
   // Низкие контейнеры с подсвеченной верхней кромкой, доступные для прыжка.
-  for (const s of [-1, 1]) {
+  if (office) for (const s of [-1, 1]) {
     for (const t of [-1, 1]) {
       const x = s * 10, z = t * 21;
-      const h = office ? (s === t ? 1.65 : 1.42) : (s === t ? 2.45 : 2.7);
-      if (office) buildLatheSupply(kit, neon, s === t ? 0 : 1, x, z, 3, 3, h);
-      else {
-        box(0x536079, x, h / 2, z, 3, h, 3);
-        box(neon, x, h - .11, z, 3.04, .055, 3.04, true);
-        box(beam, x, h - .025, z, 2.7, .07, 2.7);
-      }
+      const h = s === t ? 1.65 : 1.42;
+      buildLatheSupply(kit, neon, s === t ? 0 : 1, x, z, 3, 3, h);
       collider(x, z, 3, 3, h, false);
     }
   }

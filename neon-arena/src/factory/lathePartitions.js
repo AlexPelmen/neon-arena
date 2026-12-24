@@ -9,12 +9,12 @@ const LATHE_PARTITION_PLANS = [
   [18,16.5,'x',5.5,-1,3.70],
 ];
 
-function addLathePartitions(kit,plan) {
+function addLathePartitions(kit,plan,positions=LATHE_PARTITION_PLANS,stockBuilder=null) {
   const plaster=workshopPlasterMaterial(), metal=workshopPaintedMetalMaterial();
   const wall=0x45496a, frame=0x39435c, shelf=0x69778c, steel=0xa9b8c5, dark=0x536076;
   const accent=plan.shop.color, bolt=latheBoltGeometry();
   let count=0;
-  for (const [px,pz,axis,L,normal,H] of LATHE_PARTITION_PLANS) {
+  for (const [px,pz,axis,L,normal,H] of positions) {
     const x=px*plan.mirrorX+plan.offset,z=pz*plan.mirrorZ;
     const face=normal*(axis==='z'?plan.mirrorX:plan.mirrorZ);
     const alongZ=axis==='z';
@@ -58,6 +58,7 @@ function addLathePartitions(kit,plan) {
       }
       for(let i=0;i<5;i++) {
         const u=(i-2)*(L-.75)/5;
+        if(stockBuilder) {stockBuilder(X(u,.48),sy+.065,Z(u,.48),i+row*5);continue;}
         const diameter=.25+.055*((i+row+count)%4);
         const length=.44+.10*((i*2+row)%3);
         if (row===0 || i%2===0) {

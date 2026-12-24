@@ -47,9 +47,10 @@ function addRewardStation(floor) {
   lamp.position.set(x, markerY, z + (h > 6.5 ? d / 2 + .30 : 0));
   root.add(lamp);
   collider(x, z, w, d, h, h > 4);
+  crateAABBs[crateAABBs.length - 1].rewardApproach = true;
   const bounds = new THREE.Box3(new THREE.Vector3(x - w / 2, 0, z - d / 2),
     new THREE.Vector3(x + w / 2, h, z + d / 2));
-  const spotlight = addStationSpotlight(floor.kit, paint, x, z);
+  const spotlight = addStationSpotlight(floor.kit, paint, x, z, !floor.coloredWorkshop);
   floor.station = { key, x, z, data, bounds, markerY, lamp, spotlight, motions, used: false, active: 0 };
 }
 

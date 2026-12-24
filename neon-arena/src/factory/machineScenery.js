@@ -91,10 +91,10 @@ function vesselDetails(kit, skill, color, x, z, width) {
   }
 }
 
-function storageCrateDetails(kit, server, color, x, y, z, w, h, d) {
+function storageCrateDetails(kit, server, color, x, y, z, w, h, d, faces=[-1,1], showTop=true) {
   const { box, tube } = kit;
   const ink = 0x293342, steel = 0xb4bdc6;
-  for (const s of [-1, 1]) {
+  for (const s of faces) {
     const front = z + s * d / 2;
     if (server) {
       for (let i = -2; i <= 2; i++) box(ink, x, y + i * h * .14, front + s * .016, w * .73, h * .060, .025);
@@ -103,14 +103,14 @@ function storageCrateDetails(kit, server, color, x, y, z, w, h, d) {
     } else {
       for (const side of [-1, 1]) {
         box(0xe0b179, x + side * w * .40, y, front + s * .018, .15, h, .065);
-        for (const dy of [-.32, .32]) tube(ink, x + side * w * .40,
-          y + h * dy, front + s * .061, .07, .04, .07, false, Math.PI / 2);
+        for (const dy of [-.32, .32]) kit.customPart(latheBoltGeometry(),ink,x+side*w*.40,
+          y+h*dy,front+s*.061,.07,.04,.07,false,Math.PI/2,0,0);
       }
       box(0xdbc699, x - w * .23, y + h * .18, front + s * .04, w * .24, h * .21, .03);
       box(ink, x + w * .19, y + h * .23, front + s * .04, w * .23, .10, .03);
     }
   }
-  for (const s of [-1, 1]) box(server ? steel : 0xe0b179, x + s * w * .43, y + h / 2, z, .12, .05, d);
+  if(showTop)for (const s of [-1, 1]) box(server ? steel : 0xe0b179, x + s * w * .43, y + h / 2, z, .12, .05, d);
 }
 
 function gantryDetails(kit, skill, color, x, z, w) {

@@ -16,7 +16,7 @@ function buildMachine(kit, shop, index, x, z, w, d) {
     tube(steel, cx, height / 2, cz, width, height, width);
     for (const y of [.35, height * .7, height - .35]) {
       tube(dark, cx, y, cz, width * 1.05, .42, width * 1.05);
-      tube(tint, cx, y, cz, width * 1.07, .16, width * 1.07, true);
+      tube(tint, cx, y, cz, width * 1.07, .075, width * 1.07, true);
     }
     if (skill !== 'melt') tube(dark, cx, height + .33, cz, width * .26, .66, width * .26);
   }
@@ -83,14 +83,20 @@ function buildMachine(kit, shop, index, x, z, w, d) {
     if (skill === 'ring') {
       for (let i = 0; i < 12; i++) {
         const a = i * Math.PI / 6;
-        tube(color, x + Math.sin(a) * size * .49, 3.8, z + Math.cos(a) * size * .49, .24, 4, .24, true);
+        tube(color, x + Math.sin(a) * size * .49, 3.8, z + Math.cos(a) * size * .49, .14, 4, .14, true);
       }
     } else if (!hot) {
       for (const s of [-1, 1]) {
         const cx = x + s * w * .36;
         tube(edge, cx, 4, z, .6, 7.6, .6);
-        for (let y = 2; y < 6; y++) box(color, cx, y, z + d * .42, 1, .4, .55, true);
-        if (skill === 'acid') ball(color, cx, 3, z - d * .35, 1.7, 2.8, 1.7, true);
+        for (let y = 2; y < 6; y++) box(color, cx, y, z + d * .42, .62, .12, .48, true);
+        if (skill === 'acid') {
+          tube(0x546c5c,cx,3,z-d*.32,1.30,2.50,1.30);
+          tube(steel,cx,4.27,z-d*.32,1.38,.14,1.38);
+          tube(color,cx,3.8,z-d*.32,1.34,.075,1.34,true);
+          box(dark,cx,3,z-d*.32+0.67,.35,1.58,.12);
+          box(color,cx,3,z-d*.32+.74,.10,1.34,.035,true);
+        }
         else tube(edge, cx, 6, z, .75, d, .75, false, half);
       }
     }
@@ -152,8 +158,16 @@ function buildMachine(kit, shop, index, x, z, w, d) {
       for (let a = 0; a < n; a++) for (let b = 0; b < m; b++) {
         const cx = x + ((a + .5) / n - .5) * w, cz = z + ((b + .5) / m - .5) * d;
         const server = skill === 'jam';
-        box(server ? dark : 0xb88357, cx, y + layer * .56, cz, w / n - .1, layer * .86, d / m - .1);
-        storageCrateDetails(kit, server, color, cx, y + layer * .56, cz, w / n - .1, layer * .86, d / m - .1);
+        const crateTint=server ? [dark,0x35405a,0x41475e][(a+b+index)%3] : [0x917451,0x826d54,0xa1825c][(a+b+index)%3];
+        box(crateTint, cx, y + layer * .56, cz, w / n - .1, layer * .86, d / m - .1);
+        const faces=[];
+        if(b===0)faces.push(-1); if(b===m-1)faces.push(1);
+        storageCrateDetails(kit, server, color, cx, y + layer * .56, cz, w / n - .1, layer * .86, d / m - .1, faces, y+layer>=height);
+        for(const side of [-1,1])if((side===-1&&a===0)||(side===1&&a===n-1)) {
+          const fx=cx+side*(w/n-.1)*.5;
+          box(server?dark:0x9b805b,fx+side*.022,y+layer*.57,cz,.04,.45,d/m*.71);
+          box(server?color:0xbcb19a,fx+side*.048,y+layer*.70,cz,.035,.075,d/m*.44,server);
+        }
       }
     }
     if (rack) for (const s of [-1, 1]) for (const t of [-1, 1]) {
@@ -192,9 +206,23 @@ function buildMachine(kit, shop, index, x, z, w, d) {
         box(color, cx, 2, z, 2.8, .38, 2.95, true);
         for (const s of [-1, 1]) tube(edge, cx + s, 4.15, z, .14, 3.5, .14);
       } else if (skill === 'arc') {
-        for (let j = -2; j <= 2; j++) box(color, cx + j * .46, 3, z, .1, 3.5, .12, true, 0, 0, j * .18);
+        // Welding robot: two angular links, pivot, torch and a small lit seam.
+        tube(dark,cx-.98,1.63,z,1.05,.60,1.05);
+        tube(steel,cx-.98,2.04,z,.66,.30,.66);
+        box(steel,cx-.77,2.88,z,.54,1.92,.56,false,0,0,-.24);
+        tube(edge,cx-.55,3.78,z,.72,.66,.72,false,half);
+        box(dark,cx+.16,3.49,z,1.72,.46,.54,false,0,0,-.4);
+        tube(steel,cx+.91,3.14,z,.32,.54,.32);
+        tube(color,cx+.91,2.84,z,.18,.07,.18,true);
+        box(steel,cx+.67,1.58,z,1.66,.35,1.42);
+        box(color,cx+.67,1.79,z,.92,.05,.06,true);
       } else {
-        for (let j = 0; j < 5; j++) box(color, cx, 2 + j * .66, z, w / count - .8, .08, .08, true);
+        // Inspection gate rather than a curtain of disconnected neon lines.
+        box(steel,cx,1.56,z,w/count-.88,.46,2.7);
+        for(let j=0;j<5;j++)tube(dark,cx,1.88,z-1+j*.50,.23,w/count-1.10,.23,false,0,0,half);
+        box(dark,cx,4.86,z,w/count-.94,.42,.90);
+        box(color,cx,4.61,z,w/count-1.22,.045,.12,true);
+        for(const s of [-1,1])box(color,cx+s*(w/count*.5-.72),3.05,z,.08,1.55,.09,true);
       }
     }
     return;

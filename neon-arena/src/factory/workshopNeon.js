@@ -53,7 +53,7 @@ function workshopNeonMaterial() {
   return workshopNeonResources;
 }
 
-function addWorkshopNeonHalos(kit) {
+function addWorkshopNeonHalos(kit, minLength=.025) {
   const { shapes,lit } = getFactoryResources();
   const segments = [], matrix = new THREE.Matrix4(), tint = new THREE.Color();
   const axes = [new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()];
@@ -81,7 +81,7 @@ function addWorkshopNeonHalos(kit) {
       });
       const order = [0,1,2].sort((a,b) => sizes[b]-sizes[a]);
       const [a,b,c] = order;
-      if (sizes[a] < .025) continue;
+      if (sizes[a] < minLength) continue;
       if (sizes[b] <= .46) {
         const radius = Math.max(.21,Math.min(.48,.18+sizes[b]*1.1));
         strip(center,axes[a],sizes[a],radius);

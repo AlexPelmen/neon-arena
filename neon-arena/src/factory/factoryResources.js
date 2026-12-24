@@ -19,8 +19,8 @@ function getFactoryResources() {
   function softMaterial(base) {
     const m = base.clone();
     m.emissive.setHex(0x404040);
-    m.specular.setHex(0x606075);
-    m.shininess = 45;
+    m.specular.setHex(0x1e1e25);
+    m.shininess = 20;
     m.onBeforeCompile = shader => {
       shader.fragmentShader = shader.fragmentShader
         .replace('vec3 totalEmissiveRadiance = emissive;',
