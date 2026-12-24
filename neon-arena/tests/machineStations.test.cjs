@@ -214,7 +214,7 @@ test('У каждого увеличенного станка есть прос�
 
 test('Обе руки имеют отдельную геометрию, а искры резца помещаются в буфер', () => {
   const ctx = vm.createContext({ THREE });
-  for (const name of ['glove', 'handModel', 'effects']) {
+  for (const name of ['glove', 'heroMaterials', 'handModel', 'effects']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', name + '.js'), 'utf8'), ctx);
   }
   vm.runInContext(`

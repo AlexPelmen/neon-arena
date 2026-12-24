@@ -2,7 +2,8 @@
 
 /* --------------------------- Three.js: сцена --------------------------- */
 
-let scene, camera, renderer;
+let scene, camera, renderer, headlamp;
+const HEADLAMP_INTENSITY = 1.1;
 let guns = [], muzzleMarker = null, muzzleLight = null;
 const GUN_POS = { x: 0.22, y: -0.2, z: -0.45 };
 
@@ -46,6 +47,10 @@ function adaptResolution(dt) {
   resizeScene();
 }
 
+function toggleHeadlamp() {
+  headlamp.intensity = headlamp.intensity > 0 ? 0 : HEADLAMP_INTENSITY;
+}
+
 function initThree() {
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x010205);
@@ -57,7 +62,7 @@ function initThree() {
 
   // Постоянный налобный фонарь не исчезает при скрытии или смене оружия.
   // Состав источников света остаётся неизменным при работе станков и добиваниях.
-  const headlamp = new THREE.SpotLight(0xe4f6ff, 2.2, 30, .8, .7, 1);
+  headlamp = new THREE.SpotLight(0xe4f6ff, HEADLAMP_INTENSITY, 30, .8, .7, 1);
   headlamp.position.set(0, .12, -.05);
   headlamp.target.position.set(0, .12, -12);
   camera.add(headlamp, headlamp.target);

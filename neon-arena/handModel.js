@@ -122,7 +122,7 @@ function addHandSkin(pos, colors, points, triangles, steps, fixed = new Set()) {
   }
 }
 
-// Фаски и освещение запечены в цвет вершин, как у оружия.
+// Запечённые цвета граней дополняются светом сцены, как у оружия.
 function makeLeftHand(withPhone) {
   const pos = [], colors = [];
   const ink = 0x171126;
@@ -176,7 +176,7 @@ function makeLeftHand(withPhone) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false }));
+  return makeLitHeroMesh(geometry, { toneMapped: false, fog: false });
 }
 
 let gripHand;

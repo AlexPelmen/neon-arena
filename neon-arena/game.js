@@ -2,8 +2,7 @@
 
 let mode = 'escape';
 
-function startGame() {
-  const retry = state === 'gameover' && factory && hp <= 0;
+function startGame(retry = state === 'gameover' && factory && hp <= 0) {
   resetDeathScene();
   clearCombat();
   resetRifleBoost(retry);
@@ -81,7 +80,12 @@ function requestLock() {
 }
 
 window.addEventListener('keydown', (e) => {
-  if (e.target === progressionCheckbox || e.target.closest?.('#pause-audio, #pause-graphics') || rewardDialog.open || state === 'machining' || tutorialFocusBlocksInput(e.code)) return;
+  if (state === 'loading' || e.target === progressionCheckbox || e.target.closest?.('#pause-audio, #pause-graphics') || rewardDialog.open || state === 'machining') return;
+  if (e.code === 'KeyL') {
+    if (state === 'playing' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) toggleHeadlamp();
+    return;
+  }
+  if (tutorialFocusBlocksInput(e.code)) return;
   keys[e.code] = true;
   if (e.code === 'KeyE' && !e.repeat) interact();
   if ((finisher || throwBack) && !['Escape', 'KeyM', 'KeyN'].includes(e.code)) return;
@@ -152,16 +156,30 @@ document.addEventListener('pointerlockerror', () => {
   }
 });
 
-function runLoadSteps(steps) {
+function runLoadSteps(steps, retry) {
   let i = 0;
+  const total = steps.length + 1;
+  const base = steps.length / total;
+  const warmup = () => {
+    const floor = factory.floor;
+    if (!prepareFactoryEnemies(floor)) {
+      const fraction = (floor.enemyPrepIndex ?? 0) / (ENEMY_PREP_STEPS + REMAINS_PREP_STEPS);
+      loadingBarEl.style.width = Math.min(99, Math.round((base + fraction / total) * 100)) + '%';
+      requestAnimationFrame(warmup);
+      return;
+    }
+    loadingBarEl.style.width = '100%';
+    startGame(retry);
+    loadingScreen.classList.add('hidden');
+  };
   const next = () => {
     if (i < steps.length) {
       loadingStepEl.textContent = steps[i][0];
-      loadingBarEl.style.width = Math.round((i + 1) / steps.length * 100) + '%';
+      loadingBarEl.style.width = Math.round((i + 1) / total * 100) + '%';
       requestAnimationFrame(() => { steps[i][1](); i++; next(); });
     } else {
-      loadingScreen.classList.add('hidden');
-      startGame();
+      loadingStepEl.textContent = 'Прогрев роботов и эффектов';
+      requestAnimationFrame(warmup);
     }
   };
   next();
@@ -170,14 +188,16 @@ function runLoadSteps(steps) {
 function launch(selected, withProgression = progressionEnabled) {
   mode = selected; progressionEnabled = selected === 'escape' && withProgression;
   Snd.init();
-  requestLock();
   if (selected !== 'escape') {
+    requestLock();
     setTimeout(() => {
       if (state === 'menu' || state === 'gameover') startGame();
     }, 400);
     return;
   }
   const retry = state === 'gameover' && factory && hp <= 0;
+  state = 'loading'; // pointerlockchange не должен начать игру до прогрева.
+  requestLock();
   loadingScreen.classList.remove('hidden');
   startScreen.classList.add('hidden');
   gameoverScreen.classList.add('hidden');
@@ -186,7 +206,7 @@ function launch(selected, withProgression = progressionEnabled) {
     ? ['Цех', () => { loadWorkshop(); workshopPrebuilt = true; }]
     : ['Цех', () => { unloadWorkshop(); factory = { route: factoryRoute(), index: 0 }; loadWorkshop(); workshopPrebuilt = true; }]);
   steps.push(['Графика', () => { if (typeof renderer !== 'undefined' && renderer && renderer.compile) renderer.compile(scene, camera); }]);
-  runLoadSteps(steps);
+  runLoadSteps(steps, retry);
 }
 
 startBtn.addEventListener('click', () => launch('escape', progressionCheckbox.checked));

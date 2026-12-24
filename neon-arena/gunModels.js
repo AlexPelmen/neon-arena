@@ -1,7 +1,7 @@
 'use strict';
 
 // Неподвижные детали и неон собираются в одну сетку. Цвет граней запекается
-// при сборке, чтобы оружие вблизи камеры не пересвечивалось при выстреле.
+// при сборке, а материал добавляет ограниченное динамическое освещение.
 function makeGunModel(index) {
   const pos = [], rgb = [];
   const neon = WEAPONS[index].color;
@@ -155,5 +155,5 @@ function makeGunModel(index) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
   geo.scale(0.01, 0.01, 0.01);
-  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true }));
+  return makeLitHeroMesh(geo);
 }

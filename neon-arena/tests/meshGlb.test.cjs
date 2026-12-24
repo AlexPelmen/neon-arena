@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const THREE = require('../three-r128.min.js');
 
 const ctx = vm.createContext({ THREE, TextEncoder });
-for (const name of ['meshGlbTextures', 'meshGlb', 'glove', 'handModel']) {
+for (const name of ['meshGlbTextures', 'meshGlb', 'glove', 'heroMaterials', 'handModel']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', name + '.js'), 'utf8'), ctx);
 }
 const encode = vm.runInContext('exportMeshGlb', ctx);

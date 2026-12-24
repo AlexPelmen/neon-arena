@@ -127,7 +127,7 @@ function exportMeshGlb(root, name = root.name || root.type) {
     if (material.alphaTest > 0) { entry.alphaMode = 'MASK'; entry.alphaCutoff = material.alphaTest; }
     else if (material.transparent) entry.alphaMode = 'BLEND';
     if (material.side === THREE.DoubleSide) entry.doubleSided = true;
-    if (material.isMeshBasicMaterial || material.isShaderMaterial) {
+    if (material.isMeshBasicMaterial || material.isShaderMaterial || material.userData.exportUnlit) {
       textures.useExtension('KHR_materials_unlit');
       entry.extensions = { KHR_materials_unlit: {} };
     }

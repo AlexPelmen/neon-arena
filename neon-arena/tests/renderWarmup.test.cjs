@@ -178,9 +178,65 @@ test('camera headlamp stays in the scene when the held gun is hidden or swapped'
   assert.equal(run('visibleSpots().length'), 1);
   assert.equal(run('lamp.parent === camera && lamp.target.parent === camera && !lamp.castShadow'), true);
   assert.equal(run('guns.every(g => !g.children.some(o => o.isSpotLight))'), true);
+  assert.equal(run('lamp.intensity'), 1.1);
+  run('toggleHeadlamp()');
+  assert.equal(run('lamp.intensity'), 0);
+  assert.equal(run('visibleSpots().length === 1 && visibleSpots()[0] === lamp'), true);
+  run('toggleHeadlamp()');
+  assert.equal(run('lamp.intensity'), 1.1);
 
   run('guns[weaponIdx].visible = false');
   assert.equal(run('visibleSpots().length === 1 && visibleSpots()[0] === lamp'), true);
   run("state = 'machining'; applyGunVisual(); state = 'playing'; weaponIdx = 1; applyGunVisual()");
   assert.equal(run('visibleSpots().length === 1 && visibleSpots()[0] === lamp && lamp.intensity > 0'), true);
+});
+
+test('full factory warmup precedes reveal and pointer lock cannot start twice', () => {
+  const context = vm.createContext({});
+  const run = script => vm.runInContext(script, context);
+  run(`
+    const queue = [], listeners = {}, starts = [];
+    let state = 'menu', hp = 100, factory = null, workshopPrebuilt = false, progressionEnabled = true;
+    const element = () => ({ hidden: false, addEventListener() {}, style: {} });
+    const overlay = { hidden: true };
+    const screen = () => ({ classList: { add() {}, remove() {} } });
+    const loadingScreen = { classList: { add() { overlay.hidden = true; }, remove() { overlay.hidden = false; } } };
+    const loadingBarEl = element(), loadingStepEl = element(), startBtn = element(), restartBtn = element();
+    const startScreen = screen(), gameoverScreen = screen(), pauseScreen = element(), progressionCheckbox = { checked: true };
+    const window = { addEventListener() {} };
+    const document = { addEventListener(name, fn) { listeners[name] = fn; }, getElementById: element };
+    const container = { requestPointerLock() { document.pointerLockElement = this; listeners.pointerlockchange(); } };
+    const Snd = { init() {}, build() {} }, renderer = { compile() {} }, scene = {}, camera = {};
+    let preps = 0, builds = 0;
+    const ENEMY_PREP_STEPS = 4, REMAINS_PREP_STEPS = 8;
+    function prepareFactoryEnemies() { return ++preps === 3; }
+    function factoryRoute() { return []; }
+    function unloadWorkshop() {}
+    function loadWorkshop() { builds++; factory.floor = {}; }
+    function setTimeout() {}
+    function returnToMenu() {}
+    function loadRewardSettings() {}
+    function initThree() {}
+    function initEnemyBatches() {}
+    function initLocations() {}
+    function buildGun() {}
+    function buildPhone() {}
+    function initParticles() {}
+    function requestAnimationFrame(fn) { if (fn.name !== 'frame') queue.push(fn); }
+  `);
+  load(context, 'game');
+  run("startGame = retry => { starts.push({ retry, preps, hidden: overlay.hidden }); state = 'playing'; }; launch('escape')");
+  assert.equal(run("state"), 'loading');
+  assert.equal(run('starts.length'), 0);
+  assert.equal(run('overlay.hidden'), false);
+  run('while (queue.length) queue.shift()()');
+  assert.equal(run('builds'), 1);
+  assert.equal(run('starts.length'), 1);
+  assert.equal(run('starts[0].preps'), 3);
+  assert.equal(run('starts[0].hidden'), false);
+  assert.equal(run('overlay.hidden'), true);
+  assert.equal(run('state'), 'playing');
+  run("state = 'gameover'; hp = 0; preps = 0; launch('escape'); while (queue.length) queue.shift()()");
+  assert.equal(run('starts.length'), 2);
+  assert.equal(run('starts[1].retry'), true);
 });
