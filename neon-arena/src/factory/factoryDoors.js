@@ -194,9 +194,9 @@ function loadWorkshop(inTransit = false) {
   scene.remove(...arenaObjects);
   obstacleMeshes.length = crateAABBs.length = 0;
   obstacleMeshes.push(floorMesh);
-  const kit = factoryKit();
   const number = 10 - factory.index;
   const plan = factory.route[factory.index];
+  const kit = factoryKit(number === 10 ? { color: plan.shop.color, scale: .52 } : null);
   const floor = factory.floor = {
     plan, number, kit, phase: number === 10 ? 'office' : 'arrival',
     time: 0, turn: 0, hazards: [], slow: 0, interference: 0,
@@ -208,6 +208,7 @@ function loadWorkshop(inTransit = false) {
   addRewardStation(floor);
   floor.nav = factoryNavigation();
   kit.finish();
+  if (number === 10) floor.neonHalos = addWorkshopNeonHalos(kit);
   scene.add(kit.root);
   scene.fog.color.setHex(plan.shop.color).multiplyScalar(.035);
   scene.fog.far = 75;

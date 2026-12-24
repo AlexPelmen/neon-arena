@@ -1,17 +1,30 @@
 'use strict';
 
 // Повторяющиеся детали одного этажа объединяем по форме и материалу.
-function factoryKit() {
+function factoryKit(neonStyle = null) {
   const root = new THREE.Group();
   const { shapes, solid, smooth, lit, proxyMat, softSolid, softSmooth, getPlushMaterial } = getFactoryResources();
   const batches = new Map();
   let disposed = false;
   const pose = new THREE.Object3D();
   function part(group, shape, color, x, y, z, w, h, d, glow = false, rx = 0, ry = 0, rz = 0) {
-    const key = group.id + ':' + shape + (glow.uuid || glow);
+    const key = group.id + ':' + (shape.uuid || shape) + (glow.uuid || glow);
     if (!batches.has(key)) batches.set(key, { group, shape, glow, items: [] });
     pose.position.set(x, y, z);
     if (group !== root) pose.position.sub(group.position);
+    // The first workshop uses slimmer colored neon, not dimmer lamps.
+    // Keep length and placement; shrink only cross sections of strips.
+    if (neonStyle && glow === true && color === neonStyle.color && (shape === 'box' || shape === 'tube')) {
+      const dims = [w,h,d], order = [0,1,2].sort((a,b) => dims[b]-dims[a]);
+      const [a,b,c] = order;
+      if (dims[b] <= .46 && dims[a] >= 3*dims[b]) {
+        dims[b] *= neonStyle.scale;
+        dims[c] *= neonStyle.scale;
+      } else if (shape === 'box' && dims[c] <= .12 && dims[b] >= .5) {
+        dims[c] *= neonStyle.scale;
+      }
+      [w,h,d] = dims;
+    }
     pose.scale.set(w, h, d);
     pose.rotation.set(rx, ry, rz);
     pose.updateMatrix();
@@ -20,7 +33,7 @@ function factoryKit() {
   function finish() {
     for (const { group, shape, glow, items } of batches.values()) {
       const material = glow.isMaterial ? glow : (glow ? lit : solid);
-      const mesh = new THREE.InstancedMesh(shapes[shape], material, items.length);
+      const mesh = new THREE.InstancedMesh(shape.isBufferGeometry ? shape : shapes[shape], material, items.length);
       items.forEach((item, i) => {
         mesh.setMatrixAt(i, item.matrix);
         mesh.setColorAt(i, item.color);
@@ -106,7 +119,7 @@ function factoryKit() {
   soft.plushBall = (color, x, y, z, w, h, d) => part(root, 'ball', color, x, y, z, w, h, d, getPlushMaterial());
   soft.smoothMaterial = softSmooth;
   const kit = {
-    root, collider, sign, finish, dispose, movingGroup, soft, ...groupParts(root),
+    root, collider, sign, finish, dispose, movingGroup, soft, ...groupParts(root), customPart: part.bind(null, root),
     smoothBall: (color, x, y, z, w, h, d) => part(root, 'ball', color, x, y, z, w, h, d, smooth),
   };
   return kit;

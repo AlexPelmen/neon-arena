@@ -2,7 +2,7 @@
 
 // First-workshop experiment. One tiny seamless map and one instanced
 // scattering approximation; no shadow maps, raymarching or post passes.
-let workshopPlaster, workshopBeamResources;
+let workshopPlaster, workshopPaintedMetal, workshopBeamResources;
 
 function makePlasterTexture() {
   const size = 256, data = new Uint8Array(size * size * 4);
@@ -43,6 +43,10 @@ function makePlasterTexture() {
     const i = (y * size + x) * 4;
     data[i] = data[i+1] = data[i+2] = value; data[i+3] = 255;
   }
+  return makeWorkshopDataTexture(data, size);
+}
+
+function makeWorkshopDataTexture(data, size) {
   const map = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.magFilter = THREE.LinearFilter;
@@ -61,22 +65,78 @@ function workshopPlasterMaterial() {
   material.bumpScale = .085;
   material.specular.multiplyScalar(.45);
   material.shininess = 12;
-  // Tile by world metres, not stretched box UVs. These wall boxes are axis aligned.
+  material.onBeforeCompile = shader => tileWorkshopBoxUvs(shader, .38);
+  retainGpuResources(map, material);
+  workshopPlaster = material;
+  return material;
+}
+
+function tileWorkshopBoxUvs(shader, scale, oriented = false) {
+  // Tile by world metres, not stretched box UVs. Steel can be rotated or bent.
+  shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `
+    #include <uv_vertex>
+    vec4 plasterPosition = vec4(position, 1.0);
+    #ifdef USE_INSTANCING
+      plasterPosition = instanceMatrix * plasterPosition;
+    #endif
+    plasterPosition = modelMatrix * plasterPosition;
+    ${oriented ? `vec3 worldNormal = normal;
+    #ifdef USE_INSTANCING
+      mat3 instanceBasis = mat3(instanceMatrix);
+      worldNormal /= vec3(dot(instanceBasis[0],instanceBasis[0]),dot(instanceBasis[1],instanceBasis[1]),dot(instanceBasis[2],instanceBasis[2]));
+      worldNormal = instanceBasis * worldNormal;
+    #endif
+    vec3 axis = abs(normalize(mat3(modelMatrix) * worldNormal));` : 'vec3 axis = abs(normal);'}
+    vUv = (axis.x >= axis.y && axis.x >= axis.z ? plasterPosition.zy :
+      (axis.z >= axis.y ? plasterPosition.xy : plasterPosition.xz)) * ${scale.toFixed(2)};
+  `);
+}
+
+function makePaintedMetalTexture() {
+  const size = 128, data = new Uint8Array(size * size * 4);
+  // A quiet enamel finish. R = height, G = rare exposed paint wear,
+  // B = slight unevenness of the paint. One GPU texture for both samples.
+  function grain(x, y, seed = 0) {
+    let n = Math.imul(x + seed * 31, 374761393) + Math.imul(y, 668265263);
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  }
+  const scuffs = [[19, 38, 4.5, 1.8], [94, 97, 3.2, 1.5], [72, 12, 2.4, 1.2]];
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    let wear = 0;
+    for (const [cx, cy, rx, ry] of scuffs) {
+      const dx = Math.min(Math.abs(x-cx), size-Math.abs(x-cx)) / rx;
+      const dy = Math.min(Math.abs(y-cy), size-Math.abs(y-cy)) / ry;
+      wear = Math.max(wear, Math.max(0, 1 - dx*dx - dy*dy + (grain(x,y,3)-.5)*.24));
+    }
+    const i = (y * size + x) * 4;
+    data[i] = 128 + (grain(x,y)-.5)*6 - wear*12;
+    data[i+1] = Math.round(Math.min(1,wear) * 255);
+    data[i+2] = 244 + grain(x,y,2)*10;
+    data[i+3] = 255;
+  }
+  return makeWorkshopDataTexture(data, size);
+}
+
+function workshopPaintedMetalMaterial() {
+  if (workshopPaintedMetal) return workshopPaintedMetal;
+  const map = makePaintedMetalTexture();
+  const material = getFactoryResources().solid.clone();
+  material.map = material.bumpMap = map;
+  material.bumpScale = .035;
+  material.specular.setHex(0x1d2530);
+  material.shininess = 36;
   material.onBeforeCompile = shader => {
-    shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `
-      #include <uv_vertex>
-      vec4 plasterPosition = vec4(position, 1.0);
-      #ifdef USE_INSTANCING
-        plasterPosition = instanceMatrix * plasterPosition;
-      #endif
-      plasterPosition = modelMatrix * plasterPosition;
-      vec3 axis = abs(normal);
-      vUv = (axis.x > 0.5 ? plasterPosition.zy :
-        (axis.z > 0.5 ? plasterPosition.xy : plasterPosition.xz)) * 0.38;
+    tileWorkshopBoxUvs(shader, .70, true);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+      vec4 enamel = texture2D(map, vUv);
+      // Keep the domain's painted tint; subdued steel shows only in tiny worn spots.
+      diffuseColor.rgb = mix(diffuseColor.rgb * (0.90 + 0.10 * enamel.b),
+        vec3(0.25, 0.28, 0.31), enamel.g * 0.30);
     `);
   };
   retainGpuResources(map, material);
-  workshopPlaster = material;
+  workshopPaintedMetal = material;
   return material;
 }
 
