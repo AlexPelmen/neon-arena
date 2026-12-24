@@ -7,6 +7,7 @@ function factoryShell(kit, floor) {
   const wall = 0x45496a;
   const beam = 0x232844;
   const office = floor.number === 10;
+  const plaster = office ? workshopPlasterMaterial() : false;
   box(beam, 0, 8.3, 0, 60, .4, 60);
   for (const s of [-1, 1]) {
     const gap = office && s === 1 ? 3 : 0;
@@ -14,12 +15,12 @@ function factoryShell(kit, floor) {
       const edge = gap + side * 2;
       const width = 30 - edge * side;
       const x = edge + side * width / 2;
-      box(wall, x, 4, s * 30, width, 8, .6);
+      box(wall, x, 4, s * 30, width, 8, .6, plaster);
       collider(x, s * 30, width, .6);
       box(neon, x, .35, s * 29.66, width, .08, .08, true);
     }
     box(beam, gap, 6, s * 30, 4, 4, .6);
-    box(wall, s * 30, 4, 0, .7, 8, 60);
+    box(wall, s * 30, 4, 0, .7, 8, 60, plaster);
     collider(s * 30, 0, .7, 60);
     for (const y of [.28, 4.8, 7.6]) box(neon, s * 29.6, y, 0, .12, .07, 60, true);
     for (let z = -21; z <= 21; z += 7) {
@@ -63,6 +64,7 @@ function factoryShell(kit, floor) {
   if (floor.lathe) {
     addCeilingLights(kit, scene);
     floor.lathe.spotlight = addStationSpotlight(kit, neon, 0, 0);
+    floor.lightBeams = addWorkshopLightBeams(kit);
   }
   root.add(new THREE.HemisphereLight(0x8c9fde, 0x180929, .14));
 }

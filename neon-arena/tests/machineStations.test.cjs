@@ -10,7 +10,7 @@ function workshop() {
   const read = name => readSource(name);
   const ctx = vm.createContext({ THREE, settings: JSON.parse(read('settings.json')) });
   const run = script => vm.runInContext(script, ctx);
-  for (const name of ['gpuResources', 'config', 'workshops', 'navigation', 'rewardSettings', 'factoryLights', 'factoryResources', 'factoryKit', 'factoryShell', 'machineModelParts',
+  for (const name of ['gpuResources', 'config', 'workshops', 'navigation', 'rewardSettings', 'factoryLights', 'factoryResources', 'factoryKit', 'workshopAtmosphere', 'factoryShell', 'machineModelParts',
     'machineWorkshopModels', 'machineUtilityModels', 'machineLaboratoryModels', 'machineScenery', 'machinery',
     'stations', 'machineCamera', 'stationOperation', 'lathe', 'latheOperation', 'finisher']) {
     run(read(name + '.js'));
