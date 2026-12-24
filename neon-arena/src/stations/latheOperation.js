@@ -33,8 +33,8 @@ function finishLatheOperation() {
   const { original, lathe, model } = operation;
   if (model) {
     model.parent.remove(model);
-    model.geometry.dispose();
-    model.material.dispose();
+    disposeOwnedGpuResource(model.geometry);
+    disposeOwnedGpuResource(model.material);
   } else {
     lathe.carriage.position.x = 0;
   }

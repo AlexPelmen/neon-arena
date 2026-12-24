@@ -2,13 +2,12 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
+const { readSource } = require('../tools/sourceFiles.cjs');
 const vm = require('node:vm');
-const THREE = require('../three-r128.min.js');
+const THREE = require('../vendor/three-r128.min.js');
 
 function load(context, name) {
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', name + '.js'), 'utf8'), context);
+  vm.runInContext(readSource(name + '.js'), context);
 }
 
 // Загружает НАСТОЯЩИЙ remainsModels.js (не стабит prepareRemainsModel), чтобы
@@ -44,6 +43,7 @@ function createContext() {
     function createWarmupScene() { return new THREE.Scene(); }
     function renderWarmupScene() {}
   `);
+  load(context, 'gpuResources');
   load(context, 'remainsModels');
   return { context, run };
 }
@@ -111,6 +111,7 @@ test('remains shader warmup keeps regular mesh programs for each lighting config
       preview.traverse(o => { if (o.isMesh) lastMeshes.push(o); });
     }
   `);
+  load(context, 'gpuResources');
   load(context, 'remainsModels');
 
   run('prepareRemainsAssets(0xff2255); prepareRemainsAssets(0xff2255)');

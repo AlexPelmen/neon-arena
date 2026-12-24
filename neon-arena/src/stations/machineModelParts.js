@@ -26,7 +26,10 @@ const REWARD_MACHINE_SIZES = {
 
 // Keep machine paint legible even when the light mostly strikes its top.
  // Emission follows the actual surface color, including each instance's tint.
+let sharedStationSurface;
 function makeStationSurfaceMaterial(options = {}) {
+  const common = Object.keys(options).length === 0;
+  if (common && sharedStationSurface) return sharedStationSurface;
   const material = new THREE.MeshPhongMaterial({
     color: 0xffffff, specular: 0x333b43, shininess: 28, flatShading: true,
     emissive: 0x333333, ...options,
@@ -37,6 +40,10 @@ function makeStationSurfaceMaterial(options = {}) {
       '#include <emissivemap_fragment>\n totalEmissiveRadiance *= diffuseColor.rgb;'
     );
   };
+  if (common) {
+    retainGpuResources(material);
+    sharedStationSurface = material;
+  }
   return material;
 }
 

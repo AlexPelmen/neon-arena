@@ -2,15 +2,14 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
+const { readSource } = require('../tools/sourceFiles.cjs');
 const vm = require('node:vm');
-const THREE = require('../three-r128.min.js');
+const THREE = require('../vendor/three-r128.min.js');
 
 test('hero models receive vertex lighting while preserving baked geometry colors', () => {
   const ctx = vm.createContext({ THREE, WEAPONS: [0x00e5ff, 0xffaa11, 0xa060ff, 0x55ff99].map(color => ({ color })) });
-  for (const name of ['heroMaterials', 'glove', 'handModel', 'gunModels']) {
-    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', name + '.js'), 'utf8'), ctx);
+  for (const name of ['gpuResources', 'heroMaterials', 'glove', 'handModel', 'gunModels']) {
+    vm.runInContext(readSource(name + '.js'), ctx);
   }
   const models = vm.runInContext('[makeLeftHand(false), makeLeftHand(true), ...WEAPONS.map((_, i) => makeGunModel(i))]', ctx);
   for (const model of models) {

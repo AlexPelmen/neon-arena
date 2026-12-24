@@ -2,13 +2,12 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
+const { readSource } = require('../tools/sourceFiles.cjs');
 const vm = require('node:vm');
-const THREE = require('../three-r128.min.js');
+const THREE = require('../vendor/three-r128.min.js');
 
 function load(context, name) {
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', name + '.js'), 'utf8'), context);
+  vm.runInContext(readSource(name + '.js'), context);
 }
 
 test('Прогрев роботов использует экранный буфер и резервирует обычные и светящиеся пакеты', () => {
@@ -36,6 +35,7 @@ test('Прогрев роботов использует экранный буф
       return { group, mat, matDark, matEye };
     }
   `);
+  load(context, 'gpuResources');
   load(context, 'enemyBatches');
   run("initEnemyBatches(); prepareEnemyAssets('runner'); prepareEnemyAssets('runner');");
   assert.equal(run('renders.length'), 1);
@@ -44,6 +44,8 @@ test('Прогрев роботов использует экранный буф
   assert.equal(run('renders[0].meshes.length'), 4);
   assert.equal(run('renders[0].meshes.every(m => m.instanceMatrix.count >= 206 && m.count === 0 && !m.visible && m.parent === scene)'), true);
   assert.equal(run('renders[0].meshes.filter(m => m.material.emissive.getHex() === 0xffffff).length'), 2);
+  run("scene.add(new THREE.SpotLight()); prepareEnemyAssets('runner'); prepareEnemyAssets('runner');");
+  assert.equal(run('renders.length'), 2);
 });
 
 test('Подготовка цеха включает комнату, боевые эффекты, три типа роботов, босса и останки', () => {
@@ -122,6 +124,7 @@ test('Прогрев GPU проверяется без блокировки иг
       deleteSync() { deleted++; }, finish() { throw Error('blocking wait'); } };
     const renderer = { capabilities: { isWebGL2: true }, getContext: () => gl };
   `);
+  load(context, 'gpuResources');
   load(context, 'enemyBatches');
   assert.equal(run('finishWorkshopWarmup(floor)'), false);
   assert.equal(run('finishWorkshopWarmup(floor)'), false);

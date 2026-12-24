@@ -160,20 +160,8 @@ const remainsProgramAnchors = [];
 // Прогрев шейдера останков до боя: программа компилируется при первом рендере,
 // иначе первый убитый противник фризит кадром на settleEnemyRemains.
 // Программа зависит не только от материала, но и от состава света сцены.
-function remainsProgramKey(color) {
-  const lights = [];
-  scene.traverseVisible(object => {
-    if (object.isLight && object.layers.test(camera.layers)) {
-      lights.push(object.type + ':' + Number(object.castShadow));
-    }
-  });
-  return JSON.stringify([color, lights.sort(), !!scene.fog, !!scene.fog?.isFogExp2,
-    renderer.shadowMap.enabled, renderer.shadowMap.type, renderer.toneMapping,
-    renderer.outputEncoding, renderer.physicallyCorrectLights]);
-}
-
 function prepareRemainsAssets(color) {
-  const key = remainsProgramKey(color);
+  const key = lightingProgramKey(color);
   if (preparedRemainsPrograms.has(key)) return;
   const rig = buildCreature('runner', color, 0, 1);
   const material = rig.matEye.clone();

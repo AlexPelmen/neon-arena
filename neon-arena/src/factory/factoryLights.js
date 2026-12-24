@@ -3,6 +3,7 @@
 // остаётся тёмным: общий HemisphereLight сцены приглушается на время
 // загрузки этажа и восстанавливается при выгрузке.
 const WORKSHOP_AMBIENT_REDUCE = .3;
+let ceilingLampResources;
 
 function addCeilingLights(kit, scene) {
   const lights = [];
@@ -12,7 +13,19 @@ function addCeilingLights(kit, scene) {
   for (const x of [-16, 0, 16]) {
     for (const z of [-20, -7, 7, 20]) lamps.push([x, z]);
   }
-  const bulbs = [];
+  if (!ceilingLampResources) {
+    const stemGeo = new THREE.CylinderGeometry(.02, .02, .5, 6);
+    const bulbGeo = new THREE.SphereGeometry(.14, 12, 10);
+    const stemMat = new THREE.MeshBasicMaterial({ color: 0x2a3440 });
+    const bulbMat = new THREE.MeshStandardMaterial({ color: 0x0d1420, emissive: 0xd8fff2, emissiveIntensity: 2.2 });
+    retainGpuResources(stemGeo, bulbGeo, stemMat, bulbMat);
+    ceilingLampResources = { stemGeo, bulbGeo, stemMat, bulbMat };
+  }
+  const { stemGeo, bulbGeo, stemMat, bulbMat } = ceilingLampResources;
+  const stems = new THREE.InstancedMesh(stemGeo, stemMat, lamps.length);
+  const bulbs = new THREE.InstancedMesh(bulbGeo, bulbMat, lamps.length);
+  const matrix = new THREE.Matrix4();
+  let index = 0;
   for (const [x, z] of lamps) {
     const light = new THREE.SpotLight(0xd8fff2, 3.4, 30, .9, .5, 1);
     light.position.set(x, 7.05, z);
@@ -22,17 +35,12 @@ function addCeilingLights(kit, scene) {
     kit.root.add(light);
     kit.root.add(light.target);
     // Видимая лампа: стебель под потолком + светящаяся колба.
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .5, 6),
-      new THREE.MeshBasicMaterial({ color: 0x2a3440 }));
-    stem.position.set(x, 7.3, z);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(.14, 12, 10),
-      new THREE.MeshStandardMaterial({ color: 0x0d1420, emissive: 0xd8fff2, emissiveIntensity: 2.2 }));
-    bulb.position.set(x, 7.0, z);
-    kit.root.add(stem);
-    kit.root.add(bulb);
-    bulbs.push(stem, bulb);
+    stems.setMatrixAt(index, matrix.makeTranslation(x, 7.3, z));
+    bulbs.setMatrixAt(index++, matrix.makeTranslation(x, 7.0, z));
     lights.push(light);
   }
+  stems.instanceMatrix.needsUpdate = bulbs.instanceMatrix.needsUpdate = true;
+  kit.root.add(stems, bulbs);
   // Приглушаем полусферический свет сцены, чтобы зоны вне конусов ламп темнели.
   const hemis = scene && scene.children.find(o => o.isHemisphereLight);
   const prevHemi = hemis ? hemis.intensity : null;
@@ -44,11 +52,6 @@ function addCeilingLights(kit, scene) {
         kit.root.remove(light);
         kit.root.remove(light.target);
         light.dispose();
-      }
-      for (const mesh of bulbs) {
-        kit.root.remove(mesh);
-        mesh.geometry.dispose();
-        mesh.material.dispose();
       }
     },
   };

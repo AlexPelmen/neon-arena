@@ -1,5 +1,11 @@
 # Coding Instructions
 
+## Performance Regression Requirements
+
+- MUST read and follow [PERFORMANCE.md](./PERFORMANCE.md) before changing rendering, lighting, models, effects, loading, combat, or workshop transitions.
+- Treat its requirements as mandatory regression constraints, not optional suggestions. Do not remove existing warmup, caching, batching, or light-lifetime protections without explicit user approval and regression verification.
+
+
 ## Tool Usage and Context Management
 
 - ALWAYS limit the output of terminal commands using `head.exe`.
@@ -24,6 +30,11 @@
 - Read a file: `Get-Content file.js | head.exe -n 250 | head.exe -c 32000`
 - Read a specific range: `Get-Content file.js | Select-Object -Skip 250 -First 250 | head.exe -c 32000`
 - Inspect changes: `git diff | head.exe -n 250 | head.exe -c 32000`
+
+## Project Layout
+
+- Keep runtime JavaScript grouped by domain under neon-arena/src/, CSS in neon-arena/styles/, and third-party libraries in neon-arena/vendor/.
+- Preserve the script order in index.html and machine-stand.html. New scripts belong in the relevant domain and must be wired into the appropriate entrypoint. See README.md.
 
 ## Code Modification
 

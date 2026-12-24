@@ -2,7 +2,10 @@
 
 // Неподвижные детали и неон собираются в одну сетку. Цвет граней запекается
 // при сборке, а материал добавляет ограниченное динамическое освещение.
+const gunModelCache = new Map();
 function makeGunModel(index) {
+  const cached = gunModelCache.get(index);
+  if (cached) return new THREE.Mesh(cached.geometry, cached.material);
   const pos = [], rgb = [];
   const neon = WEAPONS[index].color;
   const ink = 0x101525, steel = 0x586783, rim = 0x99a9c5, carbon = 0x272e45;
@@ -155,5 +158,8 @@ function makeGunModel(index) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
   geo.scale(0.01, 0.01, 0.01);
-  return makeLitHeroMesh(geo);
+  const model = makeLitHeroMesh(geo);
+  retainGpuResources(model.geometry, model.material);
+  gunModelCache.set(index, { geometry: model.geometry, material: model.material });
+  return model;
 }

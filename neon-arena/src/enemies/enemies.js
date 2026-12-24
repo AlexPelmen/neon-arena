@@ -64,7 +64,8 @@ function spawnEnemy(force, arenaWave, position) {
 }
 
 // объезд ящиков: подкручиваем направление движения вокруг препятствия
-function steerAroundCrates(e, dx, dz, target) {
+function steerAroundCrates(e, dx, dz, target, out = []) {
+  out[0] = dx; out[1] = dz;
   const ex = e.mesh.position.x, ez = e.mesh.position.z;
   const look = e.radius + 1.6;
   let sx = 0, sz = 0;
@@ -84,11 +85,12 @@ function steerAroundCrates(e, dx, dz, target) {
     const w = (1 - od / look) * ahead; // сильнее — ближе и «прямиком»
     sx += tx * w; sz += tz * w;
   }
-  if (sx === 0 && sz === 0) return [dx, dz];
+  if (sx === 0 && sz === 0) return out;
   const mx = dx + sx, mz = dz + sz;
   const m = Math.hypot(mx, mz);
-  if (m < 1e-4) return [dx, dz];
-  return [mx / m, mz / m];
+  if (m < 1e-4) return out;
+  out[0] = mx / m; out[1] = mz / m;
+  return out;
 }
 
 // выталкивание существ из ящиков (зеркало collideCrates для игрока)
@@ -123,6 +125,8 @@ function resetEnemyGlow(e) {
   e.mat.emissive.setHex(0);
   e.matDark.emissive.setHex(0);
 }
+
+const enemySteering = [0, 0];
 
 function updateEnemies(dt) {
   const px = player.x, pz = player.z;
@@ -176,9 +180,11 @@ function updateEnemies(dt) {
       if (e.volleyT <= 0 && d < 26) { e.volleyT = 1.6; fireBossVolley(e); }
     }
     // В воздухе враг движется прямо к цели.
-    const st = !e.onGround ? [dx, dz] : factory
-      ? factory.floor.nav.steer(e, target, dx, dz) : steerAroundCrates(e, dx, dz, target);
-    dx = st[0]; dz = st[1];
+    if (e.onGround) {
+      const st = factory ? factory.floor.nav.steer(e, target, dx, dz, enemySteering)
+        : steerAroundCrates(e, dx, dz, target, enemySteering);
+      dx = st[0]; dz = st[1];
+    }
     // отбрасывание от попаданий
     e.mesh.position.x += e.knockX * dt;
     e.mesh.position.z += e.knockZ * dt;

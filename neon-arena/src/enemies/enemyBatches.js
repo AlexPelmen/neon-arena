@@ -1,10 +1,11 @@
 'use strict';
 
 let prepareEnemyBatches;
-const preparedEnemyColors = new Set();
+const preparedEnemyPrograms = new Set();
 
 function prepareEnemyAssets(type, floor, color = enemyColor(type, floor)) {
-  if (preparedEnemyColors.has(color)) return;
+  const key = type + ':' + lightingProgramKey(color);
+  if (preparedEnemyPrograms.has(key)) return;
   if (prepareEnemyBatches) {
     const rigs = [0, 1].map(variant => buildCreature(type, color, variant, 1));
     try {
@@ -22,7 +23,7 @@ function prepareEnemyAssets(type, floor, color = enemyColor(type, floor)) {
     renderer.initTexture(map);
     renderer.initTexture(glow);
   }
-  preparedEnemyColors.add(color);
+  preparedEnemyPrograms.add(key);
 }
 
 function createWarmupScene() {

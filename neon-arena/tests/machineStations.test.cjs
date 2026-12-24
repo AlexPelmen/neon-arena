@@ -2,16 +2,15 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
+const { readSource } = require('../tools/sourceFiles.cjs');
 const vm = require('node:vm');
-const THREE = require('../three-r128.min.js');
+const THREE = require('../vendor/three-r128.min.js');
 
 function workshop() {
-  const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8');
+  const read = name => readSource(name);
   const ctx = vm.createContext({ THREE, settings: JSON.parse(read('settings.json')) });
   const run = script => vm.runInContext(script, ctx);
-  for (const name of ['config', 'workshops', 'rewardSettings', 'factoryLights', 'factoryKit', 'machineModelParts',
+  for (const name of ['gpuResources', 'config', 'workshops', 'navigation', 'rewardSettings', 'factoryLights', 'factoryResources', 'factoryKit', 'factoryShell', 'machineModelParts',
     'machineWorkshopModels', 'machineUtilityModels', 'machineLaboratoryModels', 'machineScenery', 'machinery',
     'stations', 'machineCamera', 'stationOperation', 'lathe', 'latheOperation', 'finisher']) {
     run(read(name + '.js'));
@@ -232,7 +231,7 @@ test('У каждого увеличенного станка есть прос�
 test('Обе руки имеют отдельную геометрию, а искры резца помещаются в буфер', () => {
   const ctx = vm.createContext({ THREE });
   for (const name of ['glove', 'heroMaterials', 'handModel', 'effects']) {
-    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', name + '.js'), 'utf8'), ctx);
+    vm.runInContext(readSource(name + '.js'), ctx);
   }
   vm.runInContext(`
     const hand = makeLeftHand(false), phone = makeLeftHand(true);

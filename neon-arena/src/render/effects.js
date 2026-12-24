@@ -130,7 +130,7 @@ const preparedBattleLightKeys = new Set();
 
 function prepareBattleAssets() {
   // Light counts affect shaders of the hands, machines and combat effects.
-  const key = remainsProgramKey(0);
+  const key = lightingProgramKey(0);
   if (preparedBattleLightKeys.has(key)) return false;
   const preview = createWarmupScene();
   const view = new THREE.PerspectiveCamera(70, 1, .1, 20);
