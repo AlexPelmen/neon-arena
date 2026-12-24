@@ -11,7 +11,7 @@ function workshop() {
   const ctx = vm.createContext({ THREE, settings: JSON.parse(read('settings.json')) });
   const run = script => vm.runInContext(script, ctx);
   for (const name of ['gpuResources', 'config', 'workshops', 'navigation', 'rewardSettings', 'factoryLights', 'factoryResources', 'factoryKit', 'workshopAtmosphere', 'workshopSteel', 'factoryShell', 'machineModelParts',
-    'machineWorkshopModels', 'machineUtilityModels', 'machineLaboratoryModels', 'machineScenery', 'latheDressing', 'latheScenery', 'machinery',
+    'machineWorkshopModels', 'machineUtilityModels', 'machineLaboratoryModels', 'machineScenery', 'latheDressing', 'lathePartitions', 'latheScenery', 'machinery',
     'stations', 'machineCamera', 'stationOperation', 'lathe', 'latheOperation', 'finisher']) {
     run(read(name + '.js'));
   }
@@ -336,7 +336,12 @@ test('expanded lathe layout keeps combat corridors and tutorial positions clear 
       crateAABBs.length=obstacleMeshes.length=0;
       const floor={kit,number:10,plan:{shop,mirrorX,mirrorZ,offset}};
       factoryShell(kit,floor);
+      if (floor.partitionCount!==4) throw Error('Missing partition in mirrored layout');
       const islands=crateAABBs.filter(c=>!c.wall);
+      for (const wall of crateAABBs.slice(-8)) {
+        if (!wall.wall || islands.some(c=>Math.min(wall.maxX,c.maxX)-Math.max(wall.minX,c.minX)>.01 &&
+            Math.min(wall.maxZ,c.maxZ)-Math.max(wall.minZ,c.minZ)>.01)) throw Error('Partition or pipe overlap');
+      }
       if (islands.length!==shop.layout.length+4) throw Error('Unexpected debris collider or missing island');
       for (let i=0;i<islands.length;i++) for (let j=i+1;j<islands.length;j++) {
         const a=islands[i],b=islands[j];

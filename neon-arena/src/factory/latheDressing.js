@@ -97,40 +97,40 @@ function addLatheCornerPipes(kit,accent) {
   const iron=0x5d6579, collar=0x768096, seam=0x33394d, steel=0xa7b0be, red=0x94605a;
   const half=Math.PI/2;
   for (const sx of [-1,1]) for (const sz of [-1,1]) {
-    const x=sx*28.45,z=sz*28.45, nx=-sx*Math.SQRT1_2,nz=-sz*Math.SQRT1_2;
+    const x=sx*27.92,z=sz*27.92, nx=-sx*Math.SQRT1_2,nz=-sz*Math.SQRT1_2;
     const turn=Math.atan2(nx,nz), axisTurn=Math.atan2(-nx,nz);
     const y=1.76;
     function sleeve(tint,cy,diameter,length) {
       kit.tube(tint,x,cy,z,diameter,length,diameter,metal);
     }
-    sleeve(iron,4.05,.72,8.10);
+    sleeve(iron,4.05,2.16,8.10);
     // Flange pairs and visible hex bolt heads.
     for (const cy of [.34,1.18,2.38,5.25,7.66]) {
-      sleeve(collar,cy,1.12,.14);
-      sleeve(collar,cy+.18,1.12,.14);
-      sleeve(seam,cy+.09,.95,.055);
+      sleeve(collar,cy,3.36,.14);
+      sleeve(collar,cy+.18,3.36,.14);
+      sleeve(seam,cy+.09,2.85,.055);
       for (let i=0;i<6;i++) {
-        const a=i*Math.PI/3, bx=x+Math.sin(a)*.465,bz=z+Math.cos(a)*.465;
-        kit.customPart(bolt,steel,bx,cy+.268,bz,.115,.05,.115,false,0,a,0);
+        const a=i*Math.PI/3, bx=x+Math.sin(a)*1.395,bz=z+Math.cos(a)*1.395;
+        kit.customPart(bolt,steel,bx,cy+.268,bz,.23,.08,.23,false,0,a,0);
       }
     }
     // Painted flow-identification band, not another light.
-    sleeve(accent,3.55,.755,.12);
+    sleeve(accent,3.55,2.265,.12);
     // Gate body, packing gland and horizontal threaded stem toward the aisle.
-    kit.ball(iron,x,y,z,1.04,.92,1.04,metal);
+    kit.ball(iron,x,y,z,2.75,.92,2.75,metal);
     function spindle(tint,distance,diameter,length) {
       kit.tube(tint,x+nx*distance,y,z+nz*distance,diameter,length,diameter,metal,half,0,axisTurn);
     }
-    spindle(collar,.47,.35,.30);
-    spindle(steel,.76,.17,.48);
-    const wx=x+nx*1.02,wz=z+nz*1.02;
-    spindle(red,1.02,.21,.15);
+    spindle(collar,1.42,.50,.42);
+    spindle(steel,1.80,.24,.68);
+    const wx=x+nx*2.08,wz=z+nz*2.08;
+    spindle(red,2.08,.25,.18);
     kit.customPart(wheel,red,wx,y,wz,1,1,1,metal,0,turn,0);
     for(let i=0;i<3;i++) {
       const a=i*Math.PI*2/3, dx=nz*Math.cos(a),dz=-nx*Math.cos(a);
       kit.box(red,wx+dx*.22,y+Math.sin(a)*.22,wz+dz*.22,.43,.075,.075,metal,0,turn,a);
     }
     // A single conservative corner collision covers the pipe and valve.
-    kit.collider(x+nx*.40,z+nz*.40,1.68,1.68,8.10,true);
+    kit.collider(x+nx*.115,z+nz*.115,3.56,3.56,8.10,true);
   }
 }

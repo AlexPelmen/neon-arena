@@ -64,6 +64,7 @@ function factoryShell(kit, floor) {
   }
   if (office) {
     addLatheCornerPipes(kit, neon);
+    floor.partitionCount = addLathePartitions(kit, floor.plan);
     floor.debrisCount = addLatheFloorDressing(kit, floor.plan);
   }
   const light = floor.lathe

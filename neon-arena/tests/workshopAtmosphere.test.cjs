@@ -200,5 +200,33 @@ test('corner pipe valves reuse a single wheel and fastener batch with four corne
   assert.equal(run('wheels.isInstancedMesh && wheels.count===4 && wheels.geometry.index.count/3===128'),true);
   assert.equal(run('bolts.isInstancedMesh && bolts.count===120 && disposed===0'),true);
   assert.equal(run('crateAABBs.length===4 && crateAABBs.every(c=>c.wall && c.maxY===8.1 && Math.abs(c.minX+c.maxX)/2>27 && Math.abs(c.minZ+c.maxZ)/2>27)'),true);
+  assert.equal(run(`
+    const tubes=kit.root.children.find(o=>o.geometry===getFactoryResources().shapes.tube);
+    const matrix=new THREE.Matrix4(), pos=new THREE.Vector3(), rot=new THREE.Quaternion(), scale=new THREE.Vector3();
+    let shafts=0, flanges=0;
+    for (let i=0;i<tubes.count;i++) {
+      tubes.getMatrixAt(i,matrix); matrix.decompose(pos,rot,scale);
+      if (Math.abs(scale.y-8.1)<.001 && Math.abs(scale.x-2.16)<.001 && Math.abs(scale.z-2.16)<.001) shafts++;
+      if (Math.abs(scale.x-3.36)<.001 && Math.abs(scale.z-3.36)<.001) flanges++;
+    }
+    shafts===4 && flanges===40 && crateAABBs.every(c=>Math.abs(c.maxX-c.minX-3.56)<.001 && Math.max(Math.abs(c.minX),Math.abs(c.maxX),Math.abs(c.minZ),Math.abs(c.maxZ))<29.65)
+  `),true);
   assert.equal(run('kit.root.children.every(o=>!o.isLight)'),true);
+});
+
+test('lathe dividers have four solid footprints and shared shelf stock meshes', () => {
+  const ctx=vm.createContext({THREE});
+  const run=script=>vm.runInContext(script,ctx);
+  for (const name of ['gpuResources','factoryResources','factoryKit','workshopAtmosphere','workshopSteel','latheDressing','lathePartitions']) {
+    run(readSource(name+'.js'));
+  }
+  run(`
+    const crateAABBs=[], obstacleMeshes=[];
+    const kit=factoryKit();
+    const count=addLathePartitions(kit,{mirrorX:1,mirrorZ:1,offset:0,shop:{color:0x52e897}});
+    kit.finish();
+    const stock=kit.root.children.filter(o=>o.geometry===getFactoryResources().shapes.tube);
+  `);
+  assert.equal(run('count===4 && crateAABBs.length===4 && crateAABBs.every(c=>c.wall && c.maxY>3 && c.maxY<4)'),true);
+  assert.ok(run('stock.reduce((n,m)=>n+m.count,0)>=40 && kit.root.children.every(o=>!o.isLight)'));
 });
