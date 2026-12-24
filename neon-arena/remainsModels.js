@@ -149,7 +149,7 @@ function shadeRemainsMaterial(shader) {
   shadeRobotMaterial(shader);
 }
 
-const preparedRemainsColors = new Set();
+const preparedRemainsPrograms = new Set();
 
 // Якоря шейдерных программ останков. r128 уничтожает программу, когда
 // usedTimes единственного владельца падает до нуля, поэтому прогревочный
@@ -159,24 +159,49 @@ const remainsProgramAnchors = [];
 
 // Прогрев шейдера останков до боя: программа компилируется при первом рендере,
 // иначе первый убитый противник фризит кадром на settleEnemyRemains.
+// Программа зависит не только от материала, но и от состава света сцены.
+function remainsProgramKey(color) {
+  const lights = [];
+  scene.traverseVisible(object => {
+    if (object.isLight && object.layers.test(camera.layers)) {
+      lights.push(object.type + ':' + Number(object.castShadow));
+    }
+  });
+  return JSON.stringify([color, lights.sort(), !!scene.fog, !!scene.fog?.isFogExp2,
+    renderer.shadowMap.enabled, renderer.shadowMap.type, renderer.toneMapping,
+    renderer.outputEncoding, renderer.physicallyCorrectLights]);
+}
+
 function prepareRemainsAssets(color) {
-  if (preparedRemainsColors.has(color)) return;
-  preparedRemainsColors.add(color);
+  const key = remainsProgramKey(color);
+  if (preparedRemainsPrograms.has(key)) return;
   const rig = buildCreature('runner', color, 0, 1);
   const material = rig.matEye.clone();
   material.onBeforeCompile = shadeRemainsMaterial;
   const preview = createWarmupScene();
-  preview.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material));
+
+  // Разлёт использует обычные Mesh, а не прогретые InstancedMesh.
+  rig.group.traverse(object => { if (object.isMesh) object.frustumCulled = false; });
+  preview.add(rig.group);
+  // Реальная геометрия головы имеет color: RGB, как объединённые останки.
+  // BoxGeometry без color даёт другой ключ программы в Three.js r128.
+  const mesh = new THREE.Mesh(rig.parts[1][0].geometry, material);
+  mesh.frustumCulled = false;
+  preview.add(mesh);
+
   const view = new THREE.PerspectiveCamera();
   view.position.set(0, 1, 4);
+  const anchors = [rig.mat, rig.matDark, rig.matEye, material];
   try {
     renderWarmupScene(preview, view);
+    // Удерживаем ровно по одному набору материалов на конфигурацию света.
+    remainsProgramAnchors.push(...anchors);
+    preparedRemainsPrograms.add(key);
+  } catch (error) {
+    for (const anchor of anchors) anchor.dispose();
+    throw error;
   } finally {
-    rig.mat.dispose();
-    rig.matDark.dispose();
-    // material НЕ диспоузим намеренно: он удерживает скомпилированную программу
-    // от уничтожения r128 (см. remainsProgramAnchors).
-    remainsProgramAnchors.push(material);
+    preview.clear();
   }
 }
 

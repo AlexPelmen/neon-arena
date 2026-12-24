@@ -17,11 +17,8 @@ function addCeilingLights(kit, scene) {
     const light = new THREE.SpotLight(0xd8fff2, 3.4, 30, .9, .5, 1);
     light.position.set(x, 7.05, z);
     light.target.position.set(x, 0, z);
-    light.castShadow = true;
-    light.shadow.mapSize.set(256, 256);
-    light.shadow.camera.near = 1;
-    light.shadow.camera.far = 26;
-    light.shadow.bias = -.0005;
+    // Контактные тени роботов рисуются общей градиентной геометрией.
+    light.castShadow = false;
     kit.root.add(light);
     kit.root.add(light.target);
     // Видимая лампа: стебель под потолком + светящаяся колба.
