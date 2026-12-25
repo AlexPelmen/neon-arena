@@ -36,6 +36,8 @@
 - Keep runtime JavaScript grouped by domain under neon-arena/src/, CSS in neon-arena/styles/, and third-party libraries in neon-arena/vendor/.
 - Preserve the script order in index.html and machine-stand.html. New scripts belong in the relevant domain and must be wired into the appropriate entrypoint. See README.md.
 
+- Before committing or publishing changes under neon-arena/memes/, run `node neon-arena/tools/indexMemes.cjs` from the repository root and include the updated catalog.json together with new JPEGs. Local Python HTTP directory indexes are discovered automatically; static hosting requires the generated catalog.
+
 ## Code Modification
 
 - Make minimal changes to existing code.
